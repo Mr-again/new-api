@@ -766,3 +766,22 @@ func TestCodexCatalog(t *testing.T) {
 	assert.Equal(t, http.StatusOK, empty.Code)
 	assert.JSONEq(t, `{"models":[]}`, empty.Body.String())
 }
+
+func TestCodexCatalogCarbon(t *testing.T) {
+	body, err := codexCatalog([]dto.OpenAIModels{{Id: "gemini-4-carbon"}, {Id: "other"}})
+	require.NoError(t, err)
+	var result struct{ Models []codexFallbackModel }
+	require.NoError(t, common.Unmarshal(body, &result))
+	require.Len(t, result.Models, 2)
+	carbon, other := result.Models[0], result.Models[1]
+	assert.Equal(t, "medium", carbon.DefaultReasoning)
+	assert.Equal(t, []string{"text", "image"}, carbon.InputModalities)
+	var efforts []string
+	for _, level := range carbon.Reasoning {
+		efforts = append(efforts, level.Effort)
+	}
+	assert.Equal(t, []string{"low", "medium", "high"}, efforts)
+	assert.Empty(t, other.Reasoning)
+	assert.Empty(t, other.DefaultReasoning)
+	assert.Equal(t, []string{"text"}, other.InputModalities)
+}

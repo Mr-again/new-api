@@ -69,23 +69,28 @@ type codexTruncation struct {
 	Limit int    `json:"limit"`
 }
 
-// Stable field order keeps the ETag identical across requests.
+type codexReasoningLevel struct {
+	Effort      string `json:"effort"`
+	Description string `json:"description"`
+}
+
 type codexFallbackModel struct {
-	Slug              string          `json:"slug"`
-	DisplayName       string          `json:"display_name"`
-	Visibility        string          `json:"visibility"`
-	SupportedInAPI    bool            `json:"supported_in_api"`
-	Priority          int             `json:"priority"`
-	BaseInstructions  string          `json:"base_instructions"`
-	ShellType         string          `json:"shell_type"`
-	SupportVerbosity  bool            `json:"support_verbosity"`
-	Reasoning         []string        `json:"supported_reasoning_levels"`
-	ExperimentalTools []string        `json:"experimental_supported_tools"`
-	InputModalities   []string        `json:"input_modalities"`
-	PreferWebsockets  bool            `json:"prefer_websockets"`
-	ParallelCalls     bool            `json:"supports_parallel_tool_calls"`
-	Search            bool            `json:"supports_search_tool"`
-	Truncation        codexTruncation `json:"truncation_policy"`
+	DefaultReasoning  string                `json:"default_reasoning_level,omitempty"`
+	Slug              string                `json:"slug"`
+	DisplayName       string                `json:"display_name"`
+	Visibility        string                `json:"visibility"`
+	SupportedInAPI    bool                  `json:"supported_in_api"`
+	Priority          int                   `json:"priority"`
+	BaseInstructions  string                `json:"base_instructions"`
+	ShellType         string                `json:"shell_type"`
+	SupportVerbosity  bool                  `json:"support_verbosity"`
+	Reasoning         []codexReasoningLevel `json:"supported_reasoning_levels"`
+	ExperimentalTools []string              `json:"experimental_supported_tools"`
+	InputModalities   []string              `json:"input_modalities"`
+	PreferWebsockets  bool                  `json:"prefer_websockets"`
+	ParallelCalls     bool                  `json:"supports_parallel_tool_calls"`
+	Search            bool                  `json:"supports_search_tool"`
+	Truncation        codexTruncation       `json:"truncation_policy"`
 }
 
 func codexCatalog(models []dto.OpenAIModels) ([]byte, error) {
@@ -101,15 +106,25 @@ func codexCatalog(models []dto.OpenAIModels) ([]byte, error) {
 			continue
 		}
 		// Do not guess context limits, reasoning levels or vendor-specific tools for aliases.
-		entries = append(entries, codexFallbackModel{
+		entry := codexFallbackModel{
 			Slug: m.Id, DisplayName: m.Id, Visibility: codexVisibility(m),
 			SupportedInAPI: true, Priority: 1000 + i,
 			BaseInstructions: "You are a coding assistant working in a shared workspace. Inspect relevant files before editing, preserve unrelated changes, and verify your work. Use available tools to complete the task and report any limitations.",
 			ShellType:        "shell_command",
-			Reasoning:        []string{}, ExperimentalTools: []string{},
+			Reasoning:        []codexReasoningLevel{}, ExperimentalTools: []string{},
 			InputModalities: []string{"text"},
 			Truncation:      codexTruncation{Mode: "tokens", Limit: 10000},
-		})
+		}
+		if m.Id == "gemini-4-carbon" {
+			entry.InputModalities = []string{"text", "image"}
+			entry.DefaultReasoning = "medium"
+			entry.Reasoning = []codexReasoningLevel{
+				{Effort: "low", Description: "Faster responses for simple tasks"},
+				{Effort: "medium", Description: "Balanced reasoning and speed"},
+				{Effort: "high", Description: "Deeper reasoning for complex tasks"},
+			}
+		}
+		entries = append(entries, entry)
 	}
 	return common.Marshal(gin.H{"models": entries})
 }
