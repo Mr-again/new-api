@@ -710,3 +710,59 @@ func TestSetupLoginDoesNotTouchPasswordWhenPasswordFieldOmitted(t *testing.T) {
 	require.NoError(t, db.First(&stored, user.Id).Error)
 	assert.Equal(t, hashedPassword, stored.Password)
 }
+
+func TestCodexCatalog(t *testing.T) {
+	withSelfUseModeEnabled(t)
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.Create(&[]model.Ability{
+		{Group: "default", Model: "gpt-6.3-astra", ChannelId: 1, Enabled: true},
+		{Group: "default", Model: "claude-alias", ChannelId: 2, Enabled: true},
+		{Group: "default", Model: "restricted", ChannelId: 1, Enabled: true},
+		{Group: "other", Model: "other-group", ChannelId: 1, Enabled: true},
+	}).Error)
+	allowed := map[string]bool{"gpt-6.3-astra": true, "claude-alias": true, "other-group": true}
+	get := func(path, tag string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodGet, path, nil)
+		c.Request.Header.Set("If-None-Match", tag)
+		common.SetContextKey(c, constant.ContextKeyUserGroup, "default")
+		common.SetContextKey(c, constant.ContextKeyTokenModelLimitEnabled, true)
+		common.SetContextKey(c, constant.ContextKeyTokenModelLimit, allowed)
+		if path == "/v1/models" {
+			ListModels(c, constant.ChannelTypeOpenAI)
+		} else {
+			ListCodexModels(c)
+		}
+		return w
+	}
+	const path = "/v1/codex/models"
+	w := get(path+"?client_version=0.177.4", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	var result struct {
+		Models []struct {
+			Slug         string
+			Visibility   string
+			Instructions string            `json:"base_instructions"`
+			Messages     common.RawMessage `json:"model_messages"`
+		}
+	}
+	require.NoError(t, common.Unmarshal(w.Body.Bytes(), &result))
+	require.Len(t, result.Models, 2)
+	ids := []string{result.Models[0].Slug, result.Models[1].Slug}
+	assert.Equal(t, decodeListModelsResponse(t, get("/v1/models", "")), map[string]struct{}{ids[0]: {}, ids[1]: {}})
+	assert.Equal(t, []string{"claude-alias", "gpt-6.3-astra"}, ids)
+	assert.Equal(t, "list", result.Models[0].Visibility)
+	assert.NotEmpty(t, result.Models[0].Instructions)
+	assert.Empty(t, result.Models[0].Messages)
+	assert.NotEmpty(t, result.Models[1].Messages)
+	tag := w.Header().Get("ETag")
+	require.NotEmpty(t, tag)
+	cached := get(path, tag)
+	assert.Equal(t, http.StatusNotModified, cached.Code)
+	assert.Empty(t, cached.Body.String())
+	clear(allowed)
+	empty := get(path, tag)
+	assert.Equal(t, http.StatusOK, empty.Code)
+	assert.JSONEq(t, `{"models":[]}`, empty.Body.String())
+}
