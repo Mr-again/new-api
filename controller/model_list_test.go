@@ -796,6 +796,8 @@ func TestCodexCatalogCodingModels(t *testing.T) {
 		{"google/gemini-3.5-flash", 1_000_000, "medium", "low medium high"},
 		{"gemini-2.5-pro", 1_000_000, "", ""},
 		{"anthropic/claude-opus-5-5", 1_000_000, "medium", "low medium high xhigh max"},
+		{"claude-opus-5.5", 1_000_000, "medium", "low medium high xhigh max"},
+		{"claude-sonnet-5.5", 1_000_000, "high", "low medium high xhigh max"},
 		{"claude-sonnet-5-5", 1_000_000, "high", "low medium high xhigh max"},
 		{"us.anthropic.claude-sonnet-4-6", 200_000, "high", "low medium high max"},
 		{"claude-3-5-haiku-20241022", 200_000, "", ""},
@@ -809,6 +811,7 @@ func TestCodexCatalogCodingModels(t *testing.T) {
 			require.Len(t, response.Models, 1)
 			m := response.Models[0]
 			assert.Equal(t, tc.id, m.Slug)
+			assert.NotContains(t, m.BaseInstructions, "You are Codex")
 			assert.Equal(t, []string{"text", "image"}, m.InputModalities)
 			assert.Equal(t, "unified_exec", m.ShellType)
 			assert.True(t, m.ParallelCalls)

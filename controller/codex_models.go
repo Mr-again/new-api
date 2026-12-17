@@ -105,6 +105,10 @@ func (entry *codexFallbackModel) configureCodingModel() {
 	if _, name, ok := strings.Cut(id, "anthropic.claude-"); ok {
 		id = "claude-" + name
 	}
+	// Match dotted Claude versions against the capability table without changing the routing slug.
+	if strings.HasPrefix(id, "claude-") {
+		id = strings.ReplaceAll(id, ".", "-")
+	}
 	var defaultEffort reasoning.Effort
 	claude := reasoning.IsKnownClaudeModel(id) || strings.HasPrefix(id, "claude-3-") || id == "claude-opus-4" || id == "claude-sonnet-4"
 	switch {
