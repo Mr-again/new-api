@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 	"github.com/gin-gonic/gin"
 )
 
@@ -75,6 +76,10 @@ type codexReasoningLevel struct {
 }
 
 type codexFallbackModel struct {
+	ContextWindow                 int `json:"context_window,omitempty"`
+	MaxContextWindow              int `json:"max_context_window,omitempty"`
+	EffectiveContextWindowPercent int `json:"effective_context_window_percent,omitempty"`
+
 	DefaultReasoning  string                `json:"default_reasoning_level,omitempty"`
 	Slug              string                `json:"slug"`
 	DisplayName       string                `json:"display_name"`
@@ -93,6 +98,79 @@ type codexFallbackModel struct {
 	Truncation        codexTruncation       `json:"truncation_policy"`
 }
 
+// Keep the public slug for routing, including provider-qualified names.
+func (entry *codexFallbackModel) configureCodingModel() {
+	id := strings.ToLower(entry.Slug)
+	id = id[strings.LastIndexByte(id, '/')+1:]
+	if _, name, ok := strings.Cut(id, "anthropic.claude-"); ok {
+		id = "claude-" + name
+	}
+	var defaultEffort reasoning.Effort
+	claude := reasoning.IsKnownClaudeModel(id) || strings.HasPrefix(id, "claude-3-") || id == "claude-opus-4" || id == "claude-sonnet-4"
+	switch {
+	case claude:
+		defaultEffort = reasoning.ClaudeDefaultEffort(id)
+		entry.ContextWindow = 200_000
+		for _, prefix := range []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2", "claude-mythos-5-2"} {
+			if strings.HasPrefix(id, prefix) {
+				entry.ContextWindow = 1_000_000
+				break
+			}
+		}
+	case strings.HasPrefix(id, "gemini-2."), strings.HasPrefix(id, "gemini-3-"),
+		strings.HasPrefix(id, "gemini-3."), strings.HasPrefix(id, "gemini-4-"),
+		id == "gemini-pro-latest", id == "gemini-flash-latest", id == "gemini-flash-lite-latest":
+		for _, marker := range []string{"-image", "-tts", "-audio", "-live", "-embedding", "-robotics", "-computer-use"} {
+			if strings.Contains(id, marker) {
+				return
+			}
+		}
+		entry.ContextWindow = 1_000_000
+		defaultEffort = reasoning.ResolveGeminiDefault(id, reasoning.Intent{}).Effort
+		if defaultEffort == "" {
+			defaultEffort = reasoning.EffortMedium
+		}
+	default:
+		return
+	}
+	// Accessible models carry no upstream window metadata. Use the same
+	// local budget for both limits unless a bundled profile specifies them.
+	entry.MaxContextWindow = entry.ContextWindow
+	entry.EffectiveContextWindowPercent = 95
+	entry.InputModalities = []string{"text", "image"}
+	entry.ShellType = "unified_exec"
+	entry.ParallelCalls = true
+
+	if _, _, fixed, _ := reasoning.ParseKnownProviderModelSuffix(id, true); fixed {
+		return
+	}
+
+	// Only offer levels the relay can send without downgrading or dropping them.
+	for _, level := range []codexReasoningLevel{
+		{"low", "Faster responses for simple tasks"},
+		{"medium", "Balanced reasoning and speed"},
+		{"high", "Deeper reasoning for complex tasks"},
+		{"xhigh", "Extra reasoning for difficult tasks"},
+		{"max", "Maximum reasoning depth"},
+	} {
+		effort := reasoning.Effort(level.Effort)
+		if claude {
+			if reasoning.ClaudeEffort(id, effort) != effort {
+				continue
+			}
+		} else {
+			rendered, err := reasoning.RenderGemini(id, reasoning.Intent{Mode: reasoning.ModeEnabled, Effort: effort}, nil, 0)
+			if err != nil || rendered.Config == nil || rendered.Config.ThinkingLevel != level.Effort {
+				continue
+			}
+		}
+		entry.Reasoning = append(entry.Reasoning, level)
+		if entry.DefaultReasoning == "" || effort == defaultEffort {
+			entry.DefaultReasoning = level.Effort
+		}
+	}
+}
+
 func codexCatalog(models []dto.OpenAIModels) ([]byte, error) {
 	profiles, err := codexProfiles()
 	if err != nil {
@@ -105,7 +183,7 @@ func codexCatalog(models []dto.OpenAIModels) ([]byte, error) {
 			entries = append(entries, raw)
 			continue
 		}
-		// Do not guess context limits, reasoning levels or vendor-specific tools for aliases.
+		// Unknown aliases keep conservative defaults.
 		entry := codexFallbackModel{
 			Slug: m.Id, DisplayName: m.Id, Visibility: codexVisibility(m),
 			SupportedInAPI: true, Priority: 1000 + i,
@@ -115,14 +193,8 @@ func codexCatalog(models []dto.OpenAIModels) ([]byte, error) {
 			InputModalities: []string{"text"},
 			Truncation:      codexTruncation{Mode: "tokens", Limit: 10000},
 		}
-		if m.Id == "gemini-4-carbon" {
-			entry.InputModalities = []string{"text", "image"}
-			entry.DefaultReasoning = "medium"
-			entry.Reasoning = []codexReasoningLevel{
-				{Effort: "low", Description: "Faster responses for simple tasks"},
-				{Effort: "medium", Description: "Balanced reasoning and speed"},
-				{Effort: "high", Description: "Deeper reasoning for complex tasks"},
-			}
+		if entry.Visibility == "list" {
+			entry.configureCodingModel()
 		}
 		entries = append(entries, entry)
 	}

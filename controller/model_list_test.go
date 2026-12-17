@@ -785,3 +785,64 @@ func TestCodexCatalogCarbon(t *testing.T) {
 	assert.Empty(t, other.DefaultReasoning)
 	assert.Equal(t, []string{"text"}, other.InputModalities)
 }
+
+func TestCodexCatalogCodingModels(t *testing.T) {
+	for _, tc := range []struct {
+		id                   string
+		window               int
+		defaultLevel, levels string
+	}{
+		{"models/gemini-3-pro-preview", 1_000_000, "high", "low high"},
+		{"google/gemini-3.5-flash", 1_000_000, "medium", "low medium high"},
+		{"gemini-2.5-pro", 1_000_000, "", ""},
+		{"anthropic/claude-opus-5-5", 1_000_000, "medium", "low medium high xhigh max"},
+		{"claude-sonnet-5-5", 1_000_000, "high", "low medium high xhigh max"},
+		{"us.anthropic.claude-sonnet-4-6", 200_000, "high", "low medium high max"},
+		{"claude-3-5-haiku-20241022", 200_000, "", ""},
+		{"claude-opus-4-7-low", 200_000, "", ""},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			body, err := codexCatalog([]dto.OpenAIModels{{Id: tc.id}})
+			require.NoError(t, err)
+			var response struct{ Models []codexFallbackModel }
+			require.NoError(t, common.Unmarshal(body, &response))
+			require.Len(t, response.Models, 1)
+			m := response.Models[0]
+			assert.Equal(t, tc.id, m.Slug)
+			assert.Equal(t, []string{"text", "image"}, m.InputModalities)
+			assert.Equal(t, "unified_exec", m.ShellType)
+			assert.True(t, m.ParallelCalls)
+			assert.False(t, m.Search)
+			assert.Equal(t, tc.window, m.ContextWindow)
+			assert.Equal(t, tc.window, m.MaxContextWindow)
+			assert.Equal(t, 95, m.EffectiveContextWindowPercent)
+			assert.Equal(t, tc.defaultLevel, m.DefaultReasoning)
+			var levels []string
+			for _, level := range m.Reasoning {
+				levels = append(levels, level.Effort)
+			}
+			assert.Equal(t, tc.levels, strings.Join(levels, " "))
+		})
+	}
+}
+
+func TestCodexCatalogSpecializedModels(t *testing.T) {
+	body, err := codexCatalog([]dto.OpenAIModels{
+		{Id: "gemini-3-pro-image-preview"},
+		{Id: "gemini-2.5-pro-preview-tts"},
+		{Id: "gemini-4-carbon", SupportedEndpointTypes: []constant.EndpointType{constant.EndpointTypeImageGeneration}},
+		{Id: "claude-alias"},
+	})
+	require.NoError(t, err)
+	var response struct{ Models []codexFallbackModel }
+	require.NoError(t, common.Unmarshal(body, &response))
+	require.Len(t, response.Models, 4)
+	for _, m := range response.Models {
+		assert.Equal(t, []string{"text"}, m.InputModalities)
+		assert.Empty(t, m.Reasoning)
+		assert.Zero(t, m.ContextWindow)
+		if m.Slug == "gemini-4-carbon" {
+			assert.Equal(t, "hide", m.Visibility)
+		}
+	}
+}
