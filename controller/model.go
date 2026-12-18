@@ -36,7 +36,8 @@ var channelId2Models map[int][]string
 func init() {
 	// https://platform.openai.com/docs/models/model-endpoint-compatibility
 	for i := range constant.APITypeDummy {
-		if i == constant.APITypeAIProxyLibrary {
+		// Kiro reuses Claude presets without changing ownership in the global catalog.
+		if i == constant.APITypeAIProxyLibrary || i == constant.APITypeKiro {
 			continue
 		}
 		adaptor := relay.GetAdaptor(i)

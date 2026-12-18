@@ -95,8 +95,13 @@ func SetRelayRouter(router *gin.Engine) {
 		httpRouter.Use(middleware.Distribute())
 
 		// claude related routes
-		// TODO: /messages/count_tokens is disabled. The current controller.CountClaudeTokens
-		// httpRouter.POST("/messages/count_tokens", controller.CountClaudeTokens)
+		httpRouter.POST("/messages/count_tokens", controller.CountKiroTokens)
+		cc := router.Group("/cc/v1", middleware.RouteTag("relay"), middleware.SystemPerformanceCheck(),
+			middleware.TokenAuth(), middleware.ModelRequestRateLimit(), middleware.Distribute())
+		cc.POST("/messages/count_tokens", controller.CountKiroTokens)
+		cc.POST("/messages", func(c *gin.Context) {
+			controller.Relay(c, types.RelayFormatClaude)
+		})
 		httpRouter.POST("/messages", func(c *gin.Context) {
 			controller.Relay(c, types.RelayFormatClaude)
 		})

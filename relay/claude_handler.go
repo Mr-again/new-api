@@ -23,6 +23,10 @@ import (
 func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types.NewAPIError) {
 
 	info.InitChannelMeta(c)
+	// Check every attempt, including retries on another channel.
+	if c.Request.URL.Path == "/cc/v1/messages" && info.ChannelType != constant.ChannelTypeKiro {
+		return types.NewErrorWithStatusCode(fmt.Errorf("Claude Code endpoint requires a Kiro channel"), types.ErrorCodeInvalidRequest, http.StatusNotFound, types.ErrOptionWithSkipRetry())
+	}
 
 	claudeReq, ok := info.Request.(*dto.ClaudeRequest)
 

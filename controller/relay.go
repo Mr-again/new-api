@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -266,6 +267,40 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		retryLogStr := common.LogText("retry: %s", strings.Trim(strings.Join(strings.Fields(fmt.Sprint(useChannel)), "->"), "[]"))
 		logger.LogInfo(c, retryLogStr)
 	}
+}
+
+// CountKiroTokens uses the upstream tokenizer without starting a generation.
+func CountKiroTokens(c *gin.Context) {
+	if common.GetContextKeyInt(c, constant.ContextKeyChannelType) != constant.ChannelTypeKiro {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	req, err := helper.GetAndValidateClaudeRequest(c)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"type": "error", "error": gin.H{"type": "invalid_request_error", "message": common.PublicError(err).Error()}})
+		return
+	}
+	info := relaycommon.GenRelayInfoClaude(c, req)
+	info.InitChannelMeta(c)
+	if err := helper.ModelMappedHelper(c, info, req); err != nil {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	body, err := common.Marshal(req)
+	if err != nil {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	adaptor := relay.GetAdaptor(info.ApiType)
+	adaptor.Init(info)
+	raw, err := adaptor.DoRequest(c, info, bytes.NewReader(body))
+	if err != nil {
+		c.Status(http.StatusBadGateway)
+		return
+	}
+	resp := raw.(*http.Response)
+	defer resp.Body.Close()
+	c.DataFromReader(resp.StatusCode, resp.ContentLength, "application/json", resp.Body, nil)
 }
 
 // CountClaudeTokens implements Anthropic's token-counting utility endpoint.

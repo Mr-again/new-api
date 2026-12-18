@@ -122,6 +122,8 @@ func GetAdaptor(apiType int) channel.Adaptor {
 		return &advancedcustom.Adaptor{}
 	case constant.APITypeSub2API:
 		return &sub2api.Adaptor{}
+	case constant.APITypeKiro:
+		return &newapi.KiroAdaptor{}
 	case constant.APITypeNewAPI:
 		return &newapi.Adaptor{}
 	case constant.APITypeProviderPlugin:

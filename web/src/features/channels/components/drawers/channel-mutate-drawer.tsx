@@ -144,6 +144,7 @@ import {
   ADD_MODE_OPTIONS,
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
   CHANNEL_STATUS_LABELS,
+  CHANNEL_TYPE_KIRO,
   CHANNEL_TYPE_NEW_API,
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_OPTIONS,
@@ -643,9 +644,11 @@ export function ChannelMutateDrawer({
   const keyMode = formValues.key_mode
   const currentGroups = formValues.group
   const currentType = formValues.type
-  const baseUrlPlaceholder = [CHANNEL_TYPE_VLLM, CHANNEL_TYPE_SGLANG].includes(
-    currentType
-  )
+  const baseUrlPlaceholder = [
+    CHANNEL_TYPE_KIRO,
+    CHANNEL_TYPE_VLLM,
+    CHANNEL_TYPE_SGLANG,
+  ].includes(currentType)
     ? t(
         getChannelTypeConfig(currentType).hints?.baseUrl ||
           FIELD_PLACEHOLDERS.BASE_URL
@@ -4412,6 +4415,7 @@ export function ChannelMutateDrawer({
                     <FormLabel
                       required={
                         currentType === CHANNEL_TYPE_TASK_PLUGIN ||
+                        currentType === CHANNEL_TYPE_KIRO ||
                         currentType === CHANNEL_TYPE_VLLM ||
                         currentType === CHANNEL_TYPE_SGLANG
                       }

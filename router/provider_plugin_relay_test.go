@@ -2303,3 +2303,59 @@ export function ingress(ctx, req) {
 	require.NoError(t, model.DB.Order("id DESC").First(&task).Error)
 	assert.Equal(t, "mail [email] a cat", task.Prompt)
 }
+
+func TestKiroNativeRoutes(t *testing.T) {
+	h := newRelayHarness(t)
+	kiro := h.newChannel(constant.ChannelTypeKiro, "kiro-test")
+	mapping := `{"` + relayTestModel + `":"claude-sonnet-4-6"}`
+	kiro.ModelMapping = &mapping
+	h.install(t, kiro)
+	const compact = `{"model":"` + relayTestModel + `","input":[{"type":"compaction","encrypted_content":"kiro-rs.compaction.v1:prior"},{"role":"user","content":"hello"},{"type":"compaction_trigger"}],"stream":true}`
+	const result = `{"type":"response.completed","response":{"id":"resp_1","object":"response","status":"completed","model":"` + relayTestModel + `","output":[{"id":"cmp_1","type":"compaction","encrypted_content":"kiro-rs.compaction.v1:summary"}],"usage":{"input_tokens":100,"output_tokens":20,"total_tokens":120}}}`
+	h.upstream.respond = func(w http.ResponseWriter, _ int, r capturedRequest) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL {
+		case "/v1/responses":
+			w.Header().Set("Content-Type", "text/event-stream")
+			fmt.Fprintf(w, "event: response.completed\ndata: %s\n\n", result)
+		case "/v1/messages/count_tokens", "/cc/v1/messages/count_tokens":
+			io.WriteString(w, `{"input_tokens":12}`)
+		case "/v1/messages", "/cc/v1/messages":
+			io.WriteString(w, `{"id":"msg_1","type":"message","role":"assistant","content":[{"type":"text","text":"hi"}],"usage":{"input_tokens":10,"output_tokens":10}}`)
+		default:
+			writeChat(w, r)
+		}
+	}
+	for _, path := range []string{"/v1/responses", "/v1/chat/completions", "/v1/messages", "/cc/v1/messages", "/v1/messages/count_tokens", "/cc/v1/messages/count_tokens"} {
+		t.Run(path, func(t *testing.T) {
+			h.upstream.reset()
+			body := relayTestBody
+			if path == "/v1/responses" {
+				body = compact
+			}
+			out := h.post(t, path, body)
+			require.Equal(t, 200, out.status, out.body)
+			requests := h.upstream.captured()
+			require.Len(t, requests, 1)
+			req := requests[0]
+			assert.Equal(t, path, req.URL)
+			assert.Equal(t, "claude-sonnet-4-6", gjson.Get(req.Body, "model").String())
+			if strings.Contains(path, "/messages") {
+				assert.Equal(t, "kiro-test", req.Header.Get("x-api-key"))
+			} else {
+				assert.Equal(t, "Bearer kiro-test", req.Header.Get("Authorization"))
+			}
+			if path == "/v1/responses" {
+				assert.JSONEq(t, gjson.Get(body, "input").Raw, gjson.Get(req.Body, "input").Raw)
+				assert.Contains(t, out.body, "kiro-rs.compaction.v1:summary")
+				assert.Positive(t, out.quota)
+			} else {
+				assert.JSONEq(t, gjson.Get(body, "messages").Raw, gjson.Get(req.Body, "messages").Raw)
+			}
+			if strings.HasSuffix(path, "count_tokens") {
+				assert.Zero(t, out.quota)
+				assert.JSONEq(t, `{"input_tokens":12}`, out.body)
+			}
+		})
+	}
+}

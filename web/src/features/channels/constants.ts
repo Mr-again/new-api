@@ -38,6 +38,8 @@ export const CHANNEL_TYPE_VLLM = 62
 
 export const CHANNEL_TYPE_SGLANG = 63
 
+export const CHANNEL_TYPE_KIRO = 64
+
 export const CHANNEL_TYPES = {
   0: 'Unknown',
   1: 'OpenAI',
@@ -54,6 +56,7 @@ export const CHANNEL_TYPES = {
   // 12: 'API2GPT',
   // 13: 'AIGC2D',
   14: 'Anthropic',
+  [CHANNEL_TYPE_KIRO]: 'Kiro',
   15: 'Baidu',
   16: 'Zhipu',
   17: 'Ali',
@@ -122,6 +125,10 @@ export const CHANNEL_PROVIDER_PRESENTATION: Partial<
       'Legacy full-URL integration; use Advanced Custom for new channels',
     badge: { labelKey: 'Deprecated', tone: 'warning' },
   },
+  [CHANNEL_TYPE_KIRO]: {
+    descriptionKey:
+      'Connect to Claude via kiro.rs using native Messages, Chat Completions and Responses',
+  },
   14: { descriptionKey: 'Connect to the Anthropic API or compatible services' },
   15: { descriptionKey: 'Access Baidu Qianfan models through the legacy API' },
   16: { descriptionKey: 'Access Zhipu models through the legacy API' },
@@ -188,7 +195,7 @@ export const CHANNEL_PROVIDER_PRESENTATION: Partial<
 >
 
 const CHANNEL_TYPE_DISPLAY_ORDER: number[] = [
-  1, 14, 24, 33, 43, 3, 41, 17, 45, 25, 26, 23, 48, 60, 58, 59, 61, 42, 34, 20,
+  1, 14, CHANNEL_TYPE_KIRO, 24, 33, 43, 3, 41, 17, 45, 25, 26, 23, 48, 60, 58, 59, 61, 42, 34, 20,
   4, 62, 40, 27, 15, 46, 18, 31, 35, 49, 19, 47, 37, 38, 39, 11, 8, 57, 22, 21,
   44, 2, 5, 36, 50, 51, 52, 53, 54, 55, 56,
 ]
@@ -526,6 +533,7 @@ export const MODEL_FETCHABLE_TYPES = new Set([
   58,
   59,
   60,
+  CHANNEL_TYPE_KIRO,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
 ])
@@ -539,6 +547,7 @@ export const FIELD_PASSTHROUGH_TYPES = new Set([
   58,
   59,
   CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_KIRO,
   CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
@@ -550,6 +559,7 @@ export const OPENAI_FIELD_PASSTHROUGH_TYPES = new Set([
   58,
   59,
   CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_KIRO,
   CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
@@ -560,12 +570,14 @@ export const CLAUDE_FIELD_PASSTHROUGH_TYPES = new Set([
   58,
   59,
   CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_KIRO,
   CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
 ])
 
 export const TYPE_TO_KEY_PROMPT: Record<number, string> = {
+  [CHANNEL_TYPE_KIRO]: 'Enter API key for this channel',
   15: 'Format: APIKey|SecretKey',
   18: 'Format: APPID|APISecret|APIKey',
   22: 'Format: APIKey-AppId, e.g., fastgpt-0sp2gtvfdgyi4k30jwlgwf1i-64f335d84283f05518e9e041',

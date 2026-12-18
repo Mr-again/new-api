@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import {
   CHANNEL_TYPES,
+  CHANNEL_TYPE_KIRO,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
 } from '../constants'
@@ -92,6 +93,16 @@ export const CHANNEL_TYPE_CONFIGS: Record<number, ChannelTypeConfig> = {
       baseUrl: 'Azure OpenAI Endpoint',
       key: 'Azure API Key',
       models: 'Deployment names',
+    },
+  },
+  [CHANNEL_TYPE_KIRO]: {
+    id: CHANNEL_TYPE_KIRO,
+    name: CHANNEL_TYPES[CHANNEL_TYPE_KIRO],
+    icon: 'anthropic',
+    hints: {
+      baseUrl: 'kiro.rs server address, without /v1',
+      key: 'Enter API key for this channel',
+      models: 'Models fetched from upstream /v1/models',
     },
   },
   14: {
