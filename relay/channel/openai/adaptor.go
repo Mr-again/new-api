@@ -38,6 +38,7 @@ import (
 )
 
 type Adaptor struct {
+	KiroSearch     *KiroToolSearch
 	ChannelType    int
 	ResponseFormat string
 }
@@ -779,9 +780,9 @@ func (a *Adaptor) DoResponse(c *gin.Context, resp *http.Response, info *relaycom
 		usage, err = common_handler.RerankHandler(c, info, resp)
 	case relayconstant.RelayModeResponses:
 		if info.IsStream {
-			usage, err = OaiResponsesStreamHandler(c, info, resp)
+			usage, err = a.KiroSearch.stream(c, info, resp)
 		} else {
-			usage, err = OaiResponsesHandler(c, info, resp)
+			usage, err = a.KiroSearch.respond(c, info, resp)
 		}
 	case relayconstant.RelayModeResponsesCompact:
 		usage, err = OaiResponsesCompactionHandler(c, resp)

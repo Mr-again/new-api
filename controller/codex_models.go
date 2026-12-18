@@ -113,6 +113,13 @@ func (entry *codexFallbackModel) configureCodingModel() {
 	claude := reasoning.IsKnownClaudeModel(id) || strings.HasPrefix(id, "claude-3-") || id == "claude-opus-4" || id == "claude-sonnet-4"
 	switch {
 	case claude:
+		// Opt in only slugs routed exclusively through compatible Kiro channels.
+		for slug := range strings.SplitSeq(common.GetEnvOrDefaultString("KIRO_TOOL_SEARCH_MODELS", ""), ",") {
+			if strings.TrimSpace(slug) == entry.Slug {
+				entry.Search = true
+				break
+			}
+		}
 		defaultEffort = reasoning.ClaudeDefaultEffort(id)
 		entry.ContextWindow = 200_000
 		for _, prefix := range []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2", "claude-mythos-5-2"} {

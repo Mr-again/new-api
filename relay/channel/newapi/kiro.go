@@ -9,7 +9,9 @@ import (
 
 	"github.com/QuantumNous/new-api/relay/channel"
 	"github.com/QuantumNous/new-api/relay/channel/claude"
+	"github.com/QuantumNous/new-api/relay/channel/openai"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/gin-gonic/gin"
 )
@@ -52,3 +54,12 @@ func (a *KiroAdaptor) DoRequest(c *gin.Context, info *relaycommon.RelayInfo, bod
 
 func (*KiroAdaptor) GetChannelName() string { return "Kiro" }
 func (*KiroAdaptor) GetModelList() []string { return claude.ModelList }
+
+func (a *KiroAdaptor) ConvertOpenAIResponsesRequest(c *gin.Context, info *relaycommon.RelayInfo, request dto.OpenAIResponsesRequest) (any, error) {
+	search, err := openai.PrepareKiroToolSearch(&request)
+	if err != nil {
+		return nil, err
+	}
+	a.openaiAdaptor.KiroSearch = search
+	return request, nil
+}

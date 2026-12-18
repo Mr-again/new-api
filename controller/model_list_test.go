@@ -849,3 +849,15 @@ func TestCodexCatalogSpecializedModels(t *testing.T) {
 		}
 	}
 }
+
+func TestCodexKiroSearchOptIn(t *testing.T) {
+	t.Setenv("KIRO_TOOL_SEARCH_MODELS", "claude-opus-5.5, claude-sonnet-5.5,gemini-4-carbon")
+	body, err := codexCatalog([]dto.OpenAIModels{{Id: "claude-opus-5.5"}, {Id: "claude-sonnet-5.5"}, {Id: "claude-opus-4-7"}, {Id: "gemini-4-carbon"}})
+	require.NoError(t, err)
+	var result struct{ Models []codexFallbackModel }
+	require.NoError(t, common.Unmarshal(body, &result))
+	require.Len(t, result.Models, 4)
+	for _, m := range result.Models {
+		assert.Equal(t, strings.HasSuffix(m.Slug, "5.5"), m.Search, m.Slug)
+	}
+}
