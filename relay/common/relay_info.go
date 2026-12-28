@@ -105,6 +105,10 @@ type RelayInfo struct {
 	// separate from OriginModelName and UpstreamModelName so virtual pricing
 	// aliases never participate in channel selection or upstream routing.
 	BillingModelName string
+	// Freeze the selected book and route for retries and compact responses.
+	PriceBook      string
+	BookExpression string
+	BookTarget     string
 
 	RequestURLPath     string
 	RequestHeaders     map[string]string

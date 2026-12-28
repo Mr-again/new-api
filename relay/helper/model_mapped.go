@@ -7,6 +7,7 @@ import (
 	rootcommon "github.com/QuantumNous/new-api/common"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/setting/model_setting"
 	hostreasoning "github.com/QuantumNous/new-api/setting/reasoning"
 	"github.com/gin-gonic/gin"
 )
@@ -42,7 +43,7 @@ func ModelMappedHelper(c *gin.Context, info *relaycommon.RelayInfo, request dto.
 					if mappedModel == currentModel {
 						if currentModel == info.OriginModelName {
 							info.IsModelMapped = false
-							return nil
+							break
 						}
 
 						info.IsModelMapped = true
@@ -62,6 +63,11 @@ func ModelMappedHelper(c *gin.Context, info *relaycommon.RelayInfo, request dto.
 		}
 	}
 
+	if info.BookTarget != "" {
+		if hostreasoning.BaseModelName(info.UpstreamModelName) != info.BookTarget || (info.IsModelMapped && (info.ChannelSetting.PassThroughBodyEnabled || model_setting.GetGlobalSettings().PassThroughRequestEnabled)) {
+			return errors.New("channel mapping changed after price reservation")
+		}
+	}
 	if request != nil {
 		request.SetModelName(info.UpstreamModelName)
 	}

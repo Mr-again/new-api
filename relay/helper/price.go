@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
@@ -47,6 +48,9 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 		relayInfo.UsingGroup = autoGroup.(string)
 	}
 
+	if relayInfo.PriceBook != "" {
+		return groupRatioInfo
+	}
 	// check user group special ratio
 	userGroupRatio, ok := ratio_setting.GetGroupGroupRatio(relayInfo.UserGroup, relayInfo.UsingGroup)
 	if ok {
@@ -63,12 +67,45 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 }
 
 func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens int, meta *types.TokenCountMeta) (hosttypes.PriceData, error) {
+	if info.PriceBook != "" && info.TieredBillingSnapshot != nil {
+		return info.PriceData, nil
+	}
 	if info != nil {
 		if matched := resolveBillingModelName(info.GetOriginModelName()); matched != "" && matched != info.OriginModelName {
 			info.BillingModelName = matched
 		}
 	}
 	billingModelName := info.GetBillingModelName()
+	books, _, err := billing_setting.CurrentPriceBooks()
+	if err != nil {
+		return hosttypes.PriceData{}, err
+	}
+	if books.Enabled {
+		base := hostreasoning.BaseModelName(info.OriginModelName)
+		target := books.Aliases[base]
+		if target != "" {
+			billingModelName = target
+		} else if books.Books["Standard"][base] != "" {
+			billingModelName = base
+		}
+		book, expr := books.Resolve(info.UserGroup, billingModelName)
+		if book != "" {
+			setting, _ := common.GetContextKeyType[dto.ChannelSettings](c, constant.ContextKeyChannelSetting)
+			if target != "" && (setting.PassThroughBodyEnabled || model_setting.GetGlobalSettings().PassThroughRequestEnabled) {
+				return hosttypes.PriceData{}, errors.New("mapped pricing requires request conversion")
+			}
+			probe := &relaycommon.RelayInfo{OriginModelName: info.OriginModelName, ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: info.OriginModelName}}
+			if err := ModelMappedHelper(c, probe, nil); err != nil {
+				return hosttypes.PriceData{}, err
+			}
+			if hostreasoning.BaseModelName(probe.UpstreamModelName) != billingModelName {
+				return hosttypes.PriceData{}, errors.New("channel mapping does not match price book")
+			}
+			info.PriceBook, info.BookExpression, info.BookTarget = book, expr, billingModelName
+			info.BillingModelName = billingModelName
+			return modelPriceHelperTiered(c, info, billingModelName, promptTokens, HandleGroupRatio(c, info))
+		}
+	}
 	modelPrice, usePrice := ratio_setting.GetModelPrice(billingModelName, false)
 
 	groupRatioInfo := HandleGroupRatio(c, info)
@@ -343,6 +380,9 @@ func resolveBillingModelName(origin string) string {
 
 func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billingModelName string, promptTokens int, groupRatioInfo hosttypes.GroupRatioInfo) (hosttypes.PriceData, error) {
 	exprStr, ok := billing_setting.GetBillingExpr(billingModelName)
+	if info.PriceBook != "" {
+		exprStr, ok = info.BookExpression, info.BookExpression != ""
+	}
 	if !ok {
 		return hosttypes.PriceData{}, fmt.Errorf("model %s is configured as tiered_expr but has no billing expression", billingModelName)
 	}

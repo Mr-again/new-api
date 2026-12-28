@@ -27,6 +27,7 @@ type PricingPluginVariant struct {
 }
 
 type Pricing struct {
+	BookPrice              bool                                 `json:"book_price,omitempty"`
 	BillingPluginVariants  []PricingPluginVariant               `json:"billing_plugin_variants,omitempty"`
 	ModelName              string                               `json:"model_name"`
 	Description            string                               `json:"description,omitempty"`

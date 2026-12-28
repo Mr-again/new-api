@@ -873,3 +873,36 @@ func TestCodexKiroSearchOptIn(t *testing.T) {
 		assert.Equal(t, strings.HasSuffix(m.Slug, "5.5"), m.Search, m.Slug)
 	}
 }
+
+func TestPriceBookSaveAndViewerIsolation(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.Option{}, &model.Log{}))
+	require.NoError(t, db.Create(&model.Ability{Model: "example", Group: "all", ChannelId: 1, Enabled: true}).Error)
+	withTieredBillingConfig(t, map[string]string{"example": "tiered_expr"}, map[string]string{"example": `tier("base",p * 8)`})
+	model.InvalidatePricingCache()
+	common.OptionMapRWMutex.Lock()
+	old := common.OptionMap
+	common.OptionMap = map[string]string{}
+	common.OptionMapRWMutex.Unlock()
+	t.Cleanup(func() { common.OptionMapRWMutex.Lock(); common.OptionMap = old; common.OptionMapRWMutex.Unlock() })
+	const path = "/api/option/model_pricing?books=true"
+	start := modelSquareData[struct {
+		Version     string
+		Expressions map[string]string
+	}](t, GetModelPricingConfig, path, "")
+	require.NotEmpty(t, start.Expressions["example"])
+	body := fmt.Sprintf(`{"version":"%s","config":{"enabled":true,"books":{"Standard":{"example":"p * 4"},"VIP":{"example":"p * 2"}},"bindings":{"vip":"VIP"},"aliases":{}}}`, start.Version)
+	for _, code := range []int{200, 409} {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPatch, path, strings.NewReader(body))
+		UpdateModelPricingConfig(c)
+		require.Equal(t, code, rec.Code, rec.Body.String())
+	}
+	for _, v := range []struct{ group, expr string }{{"vip", "p * 2"}, {"", "p * 4"}, {"vip", "p * 2"}} {
+		p := pricingByModelName(modelSquareData[[]model.Pricing](t, GetPricing, "/api/pricing", v.group))["example"]
+		require.True(t, p.BookPrice)
+		require.Equal(t, v.expr, p.BillingExpr)
+	}
+	require.False(t, pricingByModelName(model.GetPricing())["example"].BookPrice)
+}

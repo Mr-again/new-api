@@ -8,6 +8,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
@@ -43,6 +44,26 @@ func GetPricing(c *gin.Context) {
 	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 	usableGroup := service.GetUserUsableGroups(userGroup)
 	pricing := filterPricingByUsableGroups(model.GetPricing(), usableGroup)
+	books, _, err := billing_setting.CurrentPriceBooks()
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if books.Enabled {
+		for i := range pricing {
+			item := &pricing[i]
+			name := item.ModelName
+			if target := books.Aliases[name]; target != "" {
+				name = target
+			}
+			if _, expr := books.Resolve(userGroup, name); expr != "" {
+				item.BookPrice = true
+				item.BillingMode = billing_setting.BillingModeTieredExpr
+				item.BillingExpr = expr
+				item.QuotaType = 0
+			}
+		}
+	}
 	groupRatio := ratio_setting.GetGroupRatioCopy()
 	for group := range groupRatio {
 		if _, ok := usableGroup[group]; !ok {

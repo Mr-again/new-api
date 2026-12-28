@@ -802,3 +802,43 @@ func (s *priceTestReservation) GetPreConsumedQuota() int { return s.held }
 func (s *priceTestReservation) Reserve(quota int) error  { s.held = max(s.held, quota); return nil }
 
 func (s *priceTestReservation) ReserveBeforeSubmit(quota int) error { return s.Reserve(quota) }
+
+func TestPriceBookTargetAndSettlement(t *testing.T) {
+	cfg := billing_setting.PriceBooks{Enabled: true, Bindings: map[string]string{"vip": "VIP"}, Aliases: map[string]string{"old": "new"}, Books: map[string]map[string]string{
+		"Standard": {"new": `tier("base", p * 4 + c * 6)`},
+		"VIP":      {"new": `tier("base", p * 2 + c * 5) * (param("service_tier") == "fast" ? 2 : 1)`},
+	}}
+	require.NoError(t, cfg.Validate())
+	raw, err := common.Marshal(cfg)
+	require.NoError(t, err)
+	common.OptionMapRWMutex.Lock()
+	old := common.OptionMap
+	common.OptionMap = map[string]string{billing_setting.PriceBooksKey: string(raw)}
+	common.OptionMapRWMutex.Unlock()
+	t.Cleanup(func() { common.OptionMapRWMutex.Lock(); common.OptionMap = old; common.OptionMapRWMutex.Unlock() })
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+	for _, tc := range []struct {
+		group, book, tier string
+		pre, final        int
+	}{
+		{"vip", "VIP", "fast", 2000, 2500}, {"vip", "VIP", "default", 1000, 1250}, {"other", "Standard", "default", 2000, 2300},
+	} {
+		ctx.Set("model_mapping", `{"old":"new"}`)
+		info := &relaycommon.RelayInfo{OriginModelName: "old", UserGroup: tc.group, UsingGroup: "default", BillingRequestInput: &billingexpr.RequestInput{Body: []byte(`{"service_tier":"` + tc.tier + `"}`)}}
+		price, err := ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{})
+		require.NoError(t, err)
+		require.Equal(t, tc.book, info.PriceBook)
+		require.Equal(t, "new", info.GetBillingModelName())
+		require.Equal(t, tc.pre, price.QuotaToPreConsume)
+		result, err := billingexpr.ComputeTieredQuotaWithRequest(info.TieredBillingSnapshot, billingexpr.TokenParams{P: 1000, C: 100}, *info.BillingRequestInput)
+		require.NoError(t, err)
+		require.EqualValues(t, tc.final, result.ActualQuotaAfterGroup)
+		ctx.Set("model_mapping", `{"old":"other"}`)
+		require.Error(t, ModelMappedHelper(ctx, info, nil))
+		_, err = ModelPriceHelper(ctx, &relaycommon.RelayInfo{OriginModelName: "old"}, 1000, &types.TokenCountMeta{})
+		require.Error(t, err)
+	}
+	cfg.Aliases["new"] = "old"
+	require.Error(t, cfg.Validate())
+}

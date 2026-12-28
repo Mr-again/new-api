@@ -10,6 +10,10 @@ import (
 )
 
 func GetModelPricingConfig(c *gin.Context) {
+	if c.Query("books") == "true" {
+		priceBookConfig(c)
+		return
+	}
 	snapshot, err := model.GetModelPricingSnapshot(c.QueryArray("model"))
 	if err != nil {
 		common.ApiError(c, err)
@@ -66,6 +70,10 @@ func PreviewModelPricing(c *gin.Context) {
 }
 
 func UpdateModelPricingConfig(c *gin.Context) {
+	if c.Query("books") == "true" {
+		priceBookConfig(c)
+		return
+	}
 	var request struct {
 		Changes []model.ModelPricingChange `json:"changes"`
 	}
