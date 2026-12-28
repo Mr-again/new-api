@@ -3951,6 +3951,7 @@
     "Model limits enabled": "Ограничения моделей включены",
     "Model List": "Список моделей",
     "Model management": "Управление моделями",
+    "Hide these models in the Codex picker": "Скрыть модели в списке Codex",
     "Model Mapping": "Сопоставление моделей",
     "Model Mapping (JSON)": "Сопоставление моделей (JSON)",
     "Model Mapping must be a JSON object like": "Сопоставление моделей должно быть JSON-объектом, например",

@@ -3786,3 +3786,17 @@ test.each([true, false])(
     }
   }
 )
+
+test('an admin can remove an existing model from the Codex hidden list', async () => {
+  const user = userEvent.setup()
+  editingChannel.setting = JSON.stringify({ codex_hidden_models: ['custom-model'] })
+  render(<ConfigurationHarness currentRow={editingChannel} />)
+  await screen.findByDisplayValue('Existing channel')
+  await user.click(screen.getByRole('tab', { name: /Routing & Mapping/ }))
+  const name = 'Hide these models in the Codex picker'
+  const input = screen.getByRole('combobox', { name })
+  expect(input).not.toHaveAttribute('placeholder')
+  await user.click(input)
+  await user.keyboard('{Backspace}')
+  expect(input).toHaveAttribute('placeholder', name)
+})

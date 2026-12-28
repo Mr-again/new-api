@@ -3951,6 +3951,7 @@
     "Model limits enabled": "Restrictions de modèles activées",
     "Model List": "Liste des modèles",
     "Model management": "Gestion des modèles",
+    "Hide these models in the Codex picker": "Modèles à masquer dans le sélecteur Codex",
     "Model Mapping": "Mappage de modèle",
     "Model Mapping (JSON)": "Mappage de modèle (JSON)",
     "Model Mapping must be a JSON object like": "Le mappage de modèle doit être un objet JSON tel que",

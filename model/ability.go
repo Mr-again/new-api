@@ -43,6 +43,42 @@ func GetAllEnableAbilityWithChannels() ([]AbilityWithChannel, error) {
 	return abilities, err
 }
 
+// CodexHiddenModels hides a slug only when every eligible route hides it.
+// This is a display preference, never an access-control or routing rule.
+func CodexHiddenModels(ctx context.Context, groups []string) (map[string]bool, error) {
+	var rows []struct {
+		Model     string
+		Setting   *string
+		ChannelId int
+	}
+	err := DB.WithContext(ctx).Table("abilities").
+		Select("abilities.model, abilities.channel_id, channels.setting").
+		Joins("LEFT JOIN channels ON channels.id = abilities.channel_id").
+		Where("abilities."+commonGroupCol+" IN ? AND abilities.enabled = ?", groups, true).
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	hidden := make(map[string]bool)
+	byChannel := make(map[int][]string)
+	for _, row := range rows {
+		names, ok := byChannel[row.ChannelId]
+		if !ok {
+			var setting struct {
+				Hidden []string `json:"codex_hidden_models"`
+			}
+			if row.Setting != nil && *row.Setting != "" && common.UnmarshalJsonStr(*row.Setting, &setting) == nil {
+				names = setting.Hidden
+			}
+			byChannel[row.ChannelId] = names
+		}
+		if prior, seen := hidden[row.Model]; !seen || prior {
+			hidden[row.Model] = slices.Contains(names, row.Model)
+		}
+	}
+	return hidden, nil
+}
+
 func GetGroupEnabledModels(group string) []string {
 	var models []string
 	// Find distinct models

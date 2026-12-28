@@ -3951,6 +3951,7 @@
     "Model limits enabled": "モデル制限が有効",
     "Model List": "モデル一覧",
     "Model management": "モデル管理",
+    "Hide these models in the Codex picker": "Codex の選択画面で非表示にするモデル",
     "Model Mapping": "モデルマッピング",
     "Model Mapping (JSON)": "モデルマッピング (JSON)",
     "Model Mapping must be a JSON object like": "モデルマッピングは次のようなJSONオブジェクトである必要があります",

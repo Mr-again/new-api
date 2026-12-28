@@ -342,6 +342,7 @@ const SENSITIVE_FORM_FIELDS = [
   'http_protocol',
   'http2_connection_shards',
   'tls_insecure_skip_verify',
+  'codex_hidden_models',
   'no_charge_empty_failure',
   'pass_through_body_enabled',
   'responses_websocket_enabled',
@@ -2711,6 +2712,24 @@ export function ChannelMutateDrawer({
                 </AlertDescription>
               </Alert>
             )}
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name='codex_hidden_models'
+        render={({ field }) => (
+          <FormItem className='mt-4'>
+            <FormLabel htmlFor='codex_hidden_models'>{t('Hide these models in the Codex picker')}</FormLabel>
+            <MultiSelect
+              id='codex_hidden_models'
+              placeholder={t('Hide these models in the Codex picker')}
+              options={currentModelsArray.map((value) => ({ label: value, value }))}
+              selected={field.value ?? []}
+              disabled={sensitiveLocked || isSubmitting}
+              onChange={field.onChange}
+            />
             <FormMessage />
           </FormItem>
         )}

@@ -3951,6 +3951,7 @@
     "Model limits enabled": "已啟用模型限制",
     "Model List": "模型列表",
     "Model management": "模型管理",
+    "Hide these models in the Codex picker": "在 Codex 選擇器中隱藏的模型",
     "Model Mapping": "模型映射",
     "Model Mapping (JSON)": "模型映射 (JSON)",
     "Model Mapping must be a JSON object like": "模型映射必須是如下所示的 JSON 物件",

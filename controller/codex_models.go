@@ -14,6 +14,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 	"github.com/gin-gonic/gin"
@@ -183,6 +184,10 @@ func (entry *codexFallbackModel) configureCodingModel() {
 }
 
 func codexCatalog(models []dto.OpenAIModels) ([]byte, error) {
+	return codexCatalogWithVisibility(models, nil)
+}
+
+func codexCatalogWithVisibility(models []dto.OpenAIModels, hidden map[string]bool) ([]byte, error) {
 	profiles, err := codexProfiles()
 	if err != nil {
 		return nil, err
@@ -191,7 +196,17 @@ func codexCatalog(models []dto.OpenAIModels) ([]byte, error) {
 	entries := make([]any, 0, len(models))
 	for i, m := range models {
 		if raw, ok := profiles[m.Id]; ok {
-			entries = append(entries, raw)
+			if hidden[m.Id] {
+				// Keep the bundled profile immutable across users and groups.
+				var profile map[string]common.RawMessage
+				if err := common.Unmarshal(raw, &profile); err != nil {
+					return nil, err
+				}
+				profile["visibility"] = common.RawMessage(`"hide"`)
+				entries = append(entries, profile)
+			} else {
+				entries = append(entries, raw)
+			}
 			continue
 		}
 		// Unknown aliases keep conservative defaults.
@@ -207,6 +222,9 @@ func codexCatalog(models []dto.OpenAIModels) ([]byte, error) {
 		if entry.Visibility == "list" {
 			entry.configureCodingModel()
 		}
+		if hidden[m.Id] {
+			entry.Visibility = "hide"
+		}
 		entries = append(entries, entry)
 	}
 	return common.Marshal(gin.H{"models": entries})
@@ -220,7 +238,17 @@ func ListCodexModels(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": gin.H{"message": "get user group failed"}})
 		return
 	}
-	body, err := codexCatalog(models)
+	groups, err := getModelListGroups(c)
+	if err != nil {
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
+	hidden, err := model.CodexHiddenModels(c.Request.Context(), groups.ownerGroups)
+	if err != nil {
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
+	body, err := codexCatalogWithVisibility(models, hidden)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": gin.H{"message": "failed to build Codex catalog"}})
 		return
