@@ -45,6 +45,7 @@ import { getModelChannelState } from '../lib/model-utils'
 import type { Model, Vendor } from '../types'
 import { DataTableRowActions } from './data-table-row-actions'
 import { DescriptionCell } from './description-cell'
+import { BookRates } from './managed-pricing'
 import { ModelSquareStatus } from './model-square-status'
 import { useModels } from './models-provider'
 
@@ -133,6 +134,11 @@ export function useModelsColumns(
                       ? (vendor?.name ?? t('No vendor'))
                       : t('Missing metadata')}
                   </span>
+                  {pricing?.codex_hidden?.[model.model_name] && (
+                    <span className='shrink-0'>
+                      {t('Hidden')} · Codex / API
+                    </span>
+                  )}
                   {model.name_rule !== 0 && (
                     <span className='shrink-0'>
                       {rules[model.name_rule as 0 | 1 | 2 | 3]?.label} ·{' '}
@@ -149,7 +155,7 @@ export function useModelsColumns(
         id: 'pricing',
         header: t('Pricing'),
         meta: { label: t('Pricing') },
-        size: 225,
+        size: 275,
         enableSorting: false,
         cell: ({ row }) => {
           if (!canPrice) {
@@ -176,6 +182,8 @@ export function useModelsColumns(
             )
           }
           const entry = priceMap.get(row.original.model_name)
+          const target = pricing?.book_targets?.[row.original.model_name]
+          const rates = target && pricing?.book_rates?.[target]
           return (
             <Button
               variant='ghost'
@@ -188,16 +196,25 @@ export function useModelsColumns(
                 setOpen('price-model')
               }}
             >
-              <ModelPriceCell
-                model={modelPricingDisplay(
-                  entry ?? {
-                    model_name: row.original.model_name,
-                    effective: {},
+              {rates ? (
+                <BookRates
+                  rates={rates}
+                  target={
+                    target !== row.original.model_name ? target : undefined
                   }
-                )}
-                options={{ tokenUnit: 'M' }}
-                showExpression={false}
-              />
+                />
+              ) : (
+                <ModelPriceCell
+                  model={modelPricingDisplay(
+                    entry ?? {
+                      model_name: row.original.model_name,
+                      effective: {},
+                    }
+                  )}
+                  options={{ tokenUnit: 'M' }}
+                  showExpression={false}
+                />
+              )}
             </Button>
           )
         },
@@ -379,5 +396,14 @@ export function useModelsColumns(
         meta: { mobileHidden: true },
       },
     ]
-  }, [t, canPrice, vendorMap, priceMap, pricingState, setCurrentRow, setOpen])
+  }, [
+    t,
+    canPrice,
+    vendorMap,
+    priceMap,
+    pricing,
+    pricingState,
+    setCurrentRow,
+    setOpen,
+  ])
 }

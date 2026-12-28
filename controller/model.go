@@ -266,12 +266,12 @@ func (p modelListPolicy) allows(name string) bool {
 	return p.acceptUnsetPrice || helper.HasModelBillingConfig(name)
 }
 
-func accessibleModels(c *gin.Context) ([]dto.OpenAIModels, error) {
+func accessibleModels(c *gin.Context) ([]dto.OpenAIModels, map[string]bool, error) {
 	policy := requestModelListPolicy(c)
 	userModelNames := make([]string, 0)
 	groups, err := getModelListGroups(c)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	ownerGroups := groups.ownerGroups
 	models := service.GetGroupsEnabledModels(ownerGroups)
@@ -291,11 +291,12 @@ func accessibleModels(c *gin.Context) ([]dto.OpenAIModels, error) {
 		userOpenAiModels = append(userOpenAiModels, buildOpenAIModel(modelName, ownerByModel))
 	}
 
-	return userOpenAiModels, nil
+	hidden, err := model.CodexHiddenModels(c.Request.Context(), ownerGroups)
+	return userOpenAiModels, hidden, err
 }
 
 func ListModels(c *gin.Context, modelType int) {
-	userOpenAiModels, err := accessibleModels(c)
+	userOpenAiModels, hidden, err := accessibleModels(c)
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
@@ -303,6 +304,7 @@ func ListModels(c *gin.Context, modelType int) {
 		})
 		return
 	}
+	userOpenAiModels = slices.DeleteFunc(userOpenAiModels, func(m dto.OpenAIModels) bool { return hidden[m.Id] })
 	switch modelType {
 	case constant.ChannelTypeAnthropic:
 		useranthropicModels := make([]dto.AnthropicModel, len(userOpenAiModels))

@@ -73,6 +73,9 @@ export type ModelPricingEntry = ModelPricingDescription & {
 }
 
 export type ModelPricingConfig = {
+  book_targets?: Record<string, string>
+  book_rates?: Record<string, Record<string, string>>
+  codex_hidden?: Record<string, boolean>
   entries: ModelPricingEntry[]
   options: PricingOptions
   empty_version: string

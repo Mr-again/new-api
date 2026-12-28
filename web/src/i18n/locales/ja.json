@@ -3951,7 +3951,7 @@
     "Model limits enabled": "モデル制限が有効",
     "Model List": "モデル一覧",
     "Model management": "モデル管理",
-    "Hide these models in the Codex picker": "Codex の選択画面で非表示にするモデル",
+    "Hide from the Codex picker and /v1/models": "Codex 選択画面と /v1/models で非表示",
     "Enable price books": "料金表を有効化",
     "Final USD prices replace group multipliers. Missing entries use Standard, then regular model pricing.": "グループ倍率の代わりに米ドルの最終価格を適用します。未設定の場合は Standard、通常のモデル料金の順で適用します。",
     "Price books": "料金表",

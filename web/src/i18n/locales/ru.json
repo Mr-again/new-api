@@ -3951,7 +3951,7 @@
     "Model limits enabled": "Ограничения моделей включены",
     "Model List": "Список моделей",
     "Model management": "Управление моделями",
-    "Hide these models in the Codex picker": "Скрыть модели в списке Codex",
+    "Hide from the Codex picker and /v1/models": "Скрыть в списке Codex и /v1/models",
     "Enable price books": "Включить прайс-листы",
     "Final USD prices replace group multipliers. Missing entries use Standard, then regular model pricing.": "Итоговые цены в USD заменяют множители групп. При отсутствии цены применяется Standard, затем обычная цена модели.",
     "Price books": "Прайс-листы",

@@ -763,6 +763,7 @@ func TestCodexCatalog(t *testing.T) {
 	assert.Empty(t, cached.Body.String())
 	setting := `{"codex_hidden_models":["gpt-6.3-astra","claude-alias"]}`
 	require.NoError(t, db.Create(&[]model.Channel{{Id: 1, Setting: &setting}, {Id: 2, Setting: &setting}}).Error)
+	assert.Empty(t, decodeListModelsResponse(t, get("/v1/models", "")))
 	hidden := get(path, tag)
 	require.Equal(t, http.StatusOK, hidden.Code)
 	require.NoError(t, common.Unmarshal(hidden.Body.Bytes(), &result))
@@ -773,6 +774,7 @@ func TestCodexCatalog(t *testing.T) {
 	require.NoError(t, db.Create(&model.Ability{Group: "default", ChannelId: 3, Model: "gpt-6.3-astra", Enabled: true}).Error)
 	require.NoError(t, common.Unmarshal(get(path, "").Body.Bytes(), &result))
 	assert.Equal(t, "list", result.Models[1].Visibility)
+	assert.Equal(t, map[string]struct{}{"gpt-6.3-astra": {}}, decodeListModelsResponse(t, get("/v1/models", "")))
 	clear(allowed)
 	empty := get(path, tag)
 	assert.Equal(t, http.StatusOK, empty.Code)
@@ -891,7 +893,7 @@ func TestPriceBookSaveAndViewerIsolation(t *testing.T) {
 		Expressions map[string]string
 	}](t, GetModelPricingConfig, path, "")
 	require.NotEmpty(t, start.Expressions["example"])
-	body := fmt.Sprintf(`{"version":"%s","config":{"enabled":true,"books":{"Standard":{"example":"p * 4"},"VIP":{"example":"p * 2"}},"bindings":{"vip":"VIP"},"aliases":{}}}`, start.Version)
+	body := fmt.Sprintf(`{"version":"%s","config":{"enabled":true,"books":{"Standard":{"example":"p * 4"},"VIP":{"example":"p * 2"}},"bindings":{"vip":"VIP"},"aliases":{"old":"example"}}}`, start.Version)
 	for _, code := range []int{200, 409} {
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
@@ -905,4 +907,12 @@ func TestPriceBookSaveAndViewerIsolation(t *testing.T) {
 		require.Equal(t, v.expr, p.BillingExpr)
 	}
 	require.False(t, pricingByModelName(model.GetPricing())["example"].BookPrice)
+	setting := `{"codex_hidden_models":["old"]}`
+	require.NoError(t, db.Create(&model.Channel{Id: 1, Setting: &setting}).Error)
+	require.NoError(t, db.Create(&model.Ability{Model: "old", Group: "all", ChannelId: 1, Enabled: true}).Error)
+	view := modelSquareData[managementPrices](t, GetModelPricingConfig, "/api/option/model_pricing?model=old&model=example", "")
+	require.True(t, view.Hidden["old"])
+	require.Equal(t, "example", view.Targets["old"])
+	require.Equal(t, map[string]string{"Standard": "p * 4", "VIP": "p * 2"}, view.Rates["example"])
+	require.NotEmpty(t, view.Entries)
 }

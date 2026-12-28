@@ -2721,10 +2721,10 @@ export function ChannelMutateDrawer({
         name='codex_hidden_models'
         render={({ field }) => (
           <FormItem className='mt-4'>
-            <FormLabel htmlFor='codex_hidden_models'>{t('Hide these models in the Codex picker')}</FormLabel>
+            <FormLabel htmlFor='codex_hidden_models'>{t('Hide from the Codex picker and /v1/models')}</FormLabel>
             <MultiSelect
               id='codex_hidden_models'
-              placeholder={t('Hide these models in the Codex picker')}
+              placeholder={t('Hide from the Codex picker and /v1/models')}
               options={currentModelsArray.map((value) => ({ label: value, value }))}
               selected={field.value ?? []}
               disabled={sensitiveLocked || isSubmitting}

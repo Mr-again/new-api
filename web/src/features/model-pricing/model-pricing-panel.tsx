@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -35,6 +35,7 @@ import {
   ModelPricingEditorPanel,
   type ModelPricingEditorPanelHandle,
 } from '@/features/system-settings/models/model-pricing-sheet'
+import { PriceBooks } from '@/features/system-settings/models/price-books'
 import { handleServerError } from '@/lib/handle-server-error'
 import { usePricingPreferencesStore } from '@/stores/pricing-preferences-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -78,14 +79,12 @@ export function ModelPricingPanel(props: {
     return pricingRow(entry.model_name, values)
   }, [entry])
 
-  useEffect(() => {
-    const loaded = query.data?.entries.find(
-      (item) => item.model_name === props.modelName
-    )
-    if (loaded && (!entry || entry.model_name !== props.modelName)) {
-      setEntry(loaded)
-    }
-  }, [query.data, entry, props.modelName])
+  const loadedEntry = query.data?.entries.find(
+    (item) => item.model_name === props.modelName
+  )
+  if (loadedEntry && (!entry || entry.model_name !== props.modelName)) {
+    setEntry(loadedEntry)
+  }
 
   const persist = async (reset = false) => {
     if (!entry) return
@@ -127,6 +126,9 @@ export function ModelPricingPanel(props: {
         onRetry={() => void query.refetch()}
       />
     )
+  }
+  if (query.data?.book_targets?.[props.modelName]) {
+    return <PriceBooks key={props.modelName} {...props} />
   }
   if (!editData || !entry) return <LoadingState />
   const effectivePricing = modelPricingDisplay(entry)

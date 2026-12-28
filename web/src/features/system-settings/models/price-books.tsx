@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -31,12 +31,18 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import { invalidateModelPricing } from '@/features/model-pricing/api'
 import {
+  getSitePricingCurrency,
+  isValidPricingCurrency,
+  USD_PRICING_CURRENCY,
+} from '@/features/model-pricing/currency'
+import {
   combineBillingExpr,
   splitBillingExprAndRequestRules,
 } from '@/features/pricing/lib/billing-expr'
 import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { TieredPricingEditor } from './tiered-pricing-editor'
 
@@ -55,9 +61,10 @@ type Snapshot = {
 }
 const path = '/api/option/model_pricing?books=true'
 
-export function PriceBooks() {
+type Focus = { modelName?: string; onDirtyChange?: (dirty: boolean) => void }
+export function PriceBooks(props: Focus) {
   const query = useQuery({
-    queryKey: ['model-pricing-config', 'books'],
+    queryKey: ['model-pricing-config', { books: true }],
     queryFn: async (): Promise<Snapshot> =>
       requireServerSuccess((await api.get(path)).data).data,
     refetchOnWindowFocus: false,
@@ -71,14 +78,19 @@ export function PriceBooks() {
     )
   }
   if (!query.data) return <LoadingState />
-  return <BookEditor initial={query.data} />
+  return <BookEditor initial={query.data} {...props} />
 }
 
-function BookEditor({ initial }: { initial: Snapshot }) {
+function BookEditor({
+  initial,
+  modelName,
+  onDirtyChange,
+}: { initial: Snapshot } & Focus) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const [saved, setSaved] = useState(initial)
   const [draft, setDraft] = useState(saved.config)
+  const focus = modelName && (initial.config.aliases[modelName] ?? modelName)
   const [book, setBook] = useState('Standard')
   const [newName, setName] = useState('')
   const [confirm, setConfirm] = useState(false)
@@ -95,7 +107,7 @@ function BookEditor({ initial }: { initial: Snapshot }) {
     ]),
   ].sort()
   const names = allModels.filter((n) => !Object.hasOwn(draft.aliases, n))
-  const current = names.includes(model) ? model : (names[0] ?? '')
+  const current = focus || (names.includes(model) ? model : (names[0] ?? ''))
   const overridden = Object.hasOwn(prices, current)
   const inherited =
     draft.books.Standard[current] ?? saved.expressions[current] ?? ''
@@ -111,12 +123,16 @@ function BookEditor({ initial }: { initial: Snapshot }) {
     !Object.hasOwn(draft.books, cleanName) &&
     !Object.hasOwn(Object.prototype, cleanName)
   const dirty = JSON.stringify(saved.config) !== JSON.stringify(draft)
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
   const save = useMutation({
     mutationFn: async (): Promise<Snapshot> =>
       requireServerSuccess(
         (await api.patch(path, { version: saved.version, config: draft })).data
       ).data,
     onSuccess: (next) => {
+      client.setQueryData(['model-pricing-config', { books: true }], next)
       setSaved(next)
       setDraft(next.config)
       setConfirm(false)
@@ -160,13 +176,20 @@ function BookEditor({ initial }: { initial: Snapshot }) {
   return (
     <div className='space-y-4 pb-8'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <label className='flex items-center gap-2 font-medium'>
-          <Switch
-            checked={draft.enabled}
-            onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
-          />
-          {t('Enable price books')}
-        </label>
+        {focus ? (
+          <strong className='break-all'>
+            {focus !== modelName && <>{modelName} → </>}
+            {focus}
+          </strong>
+        ) : (
+          <label className='flex items-center gap-2 font-medium'>
+            <Switch
+              checked={draft.enabled}
+              onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
+            />
+            {t('Enable price books')}
+          </label>
+        )}
         <Button
           type='button'
           disabled={!dirty || save.isPending}
@@ -175,11 +198,13 @@ function BookEditor({ initial }: { initial: Snapshot }) {
           {t('Save changes')}
         </Button>
       </div>
-      <p className='text-muted-foreground text-sm'>
-        {t(
-          'Final USD prices replace group multipliers. Missing entries use Standard, then regular model pricing.'
-        )}
-      </p>
+      {!focus && (
+        <p className='text-muted-foreground text-sm'>
+          {t(
+            'Final USD prices replace group multipliers. Missing entries use Standard, then regular model pricing.'
+          )}
+        </p>
+      )}
       <div className='flex flex-wrap items-center gap-2'>
         <NativeSelect
           aria-label={t('Price books')}
@@ -192,64 +217,72 @@ function BookEditor({ initial }: { initial: Snapshot }) {
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <Input
-          className='max-w-52'
-          placeholder={t('New price book')}
-          value={newName}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={64}
-        />
-        <Button
-          type='button'
-          variant='outline'
-          disabled={!validName}
-          onClick={() => create(false)}
-        >
-          {t('Create')}
-        </Button>
-        <Button
-          type='button'
-          variant='outline'
-          disabled={!validName}
-          onClick={() => create(true)}
-        >
-          {t('Copy current book')}
-        </Button>
+        {!focus && (
+          <>
+            <Input
+              className='max-w-52'
+              placeholder={t('New price book')}
+              value={newName}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={64}
+            />
+            <Button
+              type='button'
+              variant='outline'
+              disabled={!validName}
+              onClick={() => create(false)}
+            >
+              {t('Create')}
+            </Button>
+            <Button
+              type='button'
+              variant='outline'
+              disabled={!validName}
+              onClick={() => create(true)}
+            >
+              {t('Copy current book')}
+            </Button>
+          </>
+        )}{' '}
       </div>
-      <div className='space-y-2'>
-        <label htmlFor='book-groups'>{t('User groups')}</label>
-        <MultiSelect
-          id='book-groups'
-          selected={selectedGroups}
-          options={[
-            ...new Set([
-              'default',
-              ...Object.keys(saved.groups),
-              ...Object.keys(draft.bindings),
-            ]),
-          ].map((value) => ({
-            value,
-            label: value,
-            hint: draft.bindings[value] ?? 'Standard',
-          }))}
-          allowCreate
-          onChange={(v) => bind('bindings', v, book)}
-          placeholder={t('User groups')}
-        />
-      </div>
+      {!focus && (
+        <div className='space-y-2'>
+          <label htmlFor='book-groups'>{t('User groups')}</label>
+          <MultiSelect
+            id='book-groups'
+            selected={selectedGroups}
+            options={[
+              ...new Set([
+                'default',
+                ...Object.keys(saved.groups),
+                ...Object.keys(draft.bindings),
+              ]),
+            ].map((value) => ({
+              value,
+              label: value,
+              hint: draft.bindings[value] ?? 'Standard',
+            }))}
+            allowCreate
+            onChange={(v) => bind('bindings', v, book)}
+            placeholder={t('User groups')}
+          />
+        </div>
+      )}
       <div className='flex flex-wrap items-center gap-3'>
-        <NativeSelect
-          aria-label={t('Model')}
-          value={current}
-          onChange={(e) => setModel(e.target.value)}
-        >
-          {names.map((n) => (
-            <NativeSelectOption key={n} value={n}>
-              {n}
-              {Object.hasOwn(prices, n) ? ' ✓' : ''}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        {!focus && (
+          <NativeSelect
+            aria-label={t('Model')}
+            value={current}
+            onChange={(e) => setModel(e.target.value)}
+          >
+            {names.map((n) => (
+              <NativeSelectOption key={n} value={n}>
+                {n}
+                {Object.hasOwn(prices, n) ? ' ✓' : ''}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        )}
         {current && (
           <label className='flex items-center gap-2'>
             <Switch
@@ -261,7 +294,7 @@ function BookEditor({ initial }: { initial: Snapshot }) {
           </label>
         )}
       </div>
-      {book === 'Standard' && overridden && (
+      {!focus && book === 'Standard' && overridden && (
         <div className='space-y-2'>
           <label htmlFor='book-aliases'>
             {t('Bill these aliases at the selected model price')}
@@ -322,6 +355,9 @@ function BookExpression({
   expr: string
   onChange: (expr: string) => void
 }) {
+  const currency = getSitePricingCurrency(
+    useSystemConfigStore((s) => s.config.currency)
+  )
   const [parts, setParts] = useState(() =>
     splitBillingExprAndRequestRules(expr)
   )
@@ -334,6 +370,9 @@ function BookExpression({
   }
   return (
     <TieredPricingEditor
+      currency={
+        isValidPricingCurrency(currency) ? currency : USD_PRICING_CURRENCY
+      }
       modelName={model}
       {...parts}
       onBillingExprChange={(billingExpr) => change({ billingExpr })}

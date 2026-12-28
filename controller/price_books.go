@@ -62,3 +62,57 @@ func priceBookConfig(c *gin.Context) {
 	}
 	common.ApiSuccess(c, gin.H{"config": cfg, "version": version, "expressions": expressions, "groups": ratio_setting.GetGroupRatioCopy()})
 }
+
+// Only the root pricing endpoint exposes multiple books. Keep the original
+// entries intact for the native pricing editor and its version checks.
+type managementPrices struct {
+	*model.ModelPricingSnapshot
+	Targets map[string]string            `json:"book_targets"`
+	Rates   map[string]map[string]string `json:"book_rates"`
+	Hidden  map[string]bool              `json:"codex_hidden"`
+}
+
+func managementPriceView(c *gin.Context, snapshot *model.ModelPricingSnapshot, names []string) (*managementPrices, error) {
+	cfg, _, err := billing_setting.CurrentPriceBooks()
+	if err != nil {
+		return nil, err
+	}
+	groups := []string{"all"}
+	for group := range ratio_setting.GetGroupRatioCopy() {
+		groups = append(groups, group)
+	}
+	hidden, err := model.CodexHiddenModels(c.Request.Context(), groups)
+	if err != nil {
+		return nil, err
+	}
+	result := &managementPrices{snapshot, map[string]string{}, map[string]map[string]string{}, map[string]bool{}}
+	for _, name := range names {
+		if hidden[name] {
+			result.Hidden[name] = true
+		}
+		if !cfg.Enabled {
+			continue
+		}
+		target := name
+		if alias := cfg.Aliases[name]; alias != "" {
+			target = alias
+		}
+		if _, ok := result.Rates[target]; !ok {
+			prices := map[string]string{}
+			if expr := cfg.Books["Standard"][target]; expr != "" {
+				prices["Standard"] = expr
+			}
+			for group := range cfg.Bindings {
+				if book, expr := cfg.Resolve(group, target); book != "" {
+					prices[cfg.Bindings[group]] = expr
+				}
+			}
+			if len(prices) == 0 {
+				continue
+			}
+			result.Rates[target] = prices
+		}
+		result.Targets[name] = target
+	}
+	return result, nil
+}

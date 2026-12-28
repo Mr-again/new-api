@@ -14,7 +14,6 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
-	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 	"github.com/gin-gonic/gin"
@@ -233,19 +232,9 @@ func codexCatalogWithVisibility(models []dto.OpenAIModels, hidden map[string]boo
 func ListCodexModels(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-cache")
 	c.Header("Vary", "Accept-Encoding, Authorization")
-	models, err := accessibleModels(c)
+	models, hidden, err := accessibleModels(c)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": gin.H{"message": "get user group failed"}})
-		return
-	}
-	groups, err := getModelListGroups(c)
-	if err != nil {
-		c.AbortWithStatus(http.StatusInternalServerError)
-		return
-	}
-	hidden, err := model.CodexHiddenModels(c.Request.Context(), groups.ownerGroups)
-	if err != nil {
-		c.AbortWithStatus(http.StatusInternalServerError)
 		return
 	}
 	body, err := codexCatalogWithVisibility(models, hidden)

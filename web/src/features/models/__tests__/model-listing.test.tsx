@@ -24,11 +24,7 @@ import {
   createMemoryHistory,
   RouterProvider,
 } from '@tanstack/react-router'
-import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
+import { flexRender, getCoreRowModel, createTable } from '@tanstack/react-table'
 import {
   render,
   screen,
@@ -96,7 +92,10 @@ function Page() {
 
 function CatalogPrice(props: { model: PricingModel }) {
   const columns = usePricingColumns({ tokenUnit: 'M' })
-  const table = useReactTable({
+  const table = createTable({
+    state: { columnPinning: { left: [], right: [] } },
+    renderFallbackValue: null,
+    onStateChange: () => undefined,
     data: [props.model],
     columns,
     getCoreRowModel: getCoreRowModel(),
@@ -855,3 +854,61 @@ it.each([
     }
   }
 )
+
+it('shows final site prices for hidden aliases and edits the target book', async () => {
+  useSystemConfigStore.getState().setConfig({
+    currency: {
+      ...DEFAULT_CURRENCY_CONFIG,
+      quotaDisplayType: 'CNY',
+      usdExchangeRate: 6.7,
+    },
+  })
+  const source = channel.model_name
+  const target = 'target'
+  const rates = {
+    Standard:
+      '(len <= 272000 ? tier("standard", p * 0.373134328358209 + cr * 0.018656716417910 + c * 1.865671641791045) : tier("long", p * 0.746268656716418 + c * 2.798507462686567)) * ((param("service_tier") == "priority" || param("service_tier") == "fast") ? 2 : 1)',
+    VIP: 'tier("standard", p * 0.298507462686567 + c * 1.492537313432836)',
+  }
+  const config = {
+    enabled: true,
+    books: { Standard: { target: rates.Standard }, VIP: { target: rates.VIP } },
+    aliases: { [source]: target },
+    bindings: { vip: 'VIP' },
+  }
+  const { get } = await renderList([channel], {
+    pricing: Promise.resolve({
+      entries: [],
+      options: pricingOptions({}),
+      empty_version: 'empty',
+      book_targets: { [source]: target },
+      book_rates: { target: rates },
+      codex_hidden: { [source]: true },
+    }),
+  })
+  const button = screen.getByRole('button', {
+    name: 'View pricing for channel-only',
+  })
+  for (const price of ['¥2.5', '¥12.5', '¥2', '¥10']) {
+    expect(within(button).getByText(price)).toBeInTheDocument()
+  }
+  expect(screen.getByText(/Hidden · Codex/)).toBeInTheDocument()
+  const original = get.getMockImplementation()
+  if (!original) throw new Error('Missing API mock')
+  get.mockImplementation(async (url, options) =>
+    url === '/api/option/model_pricing?books=true'
+      ? {
+          data: {
+            success: true,
+            data: { config, expressions: {}, groups: {}, version: 'v1' },
+          },
+        }
+      : original(url, options)
+  )
+  const user = userEvent.setup()
+  await user.click(button)
+  expect(await screen.findByText('channel-only → target')).toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('Price books'), 'VIP')
+  expect(screen.getByLabelText('Price books')).toHaveValue('VIP')
+  expect(screen.queryByText('Enable price books')).not.toBeInTheDocument()
+})

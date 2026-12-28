@@ -19,6 +19,15 @@ func GetModelPricingConfig(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	if names := c.QueryArray("model"); len(names) > 0 {
+		view, err := managementPriceView(c, snapshot, names)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		common.ApiSuccess(c, view)
+		return
+	}
 	common.ApiSuccess(c, snapshot)
 }
 

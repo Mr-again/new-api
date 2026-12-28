@@ -3951,7 +3951,7 @@
     "Model limits enabled": "已啟用模型限制",
     "Model List": "模型列表",
     "Model management": "模型管理",
-    "Hide these models in the Codex picker": "在 Codex 選擇器中隱藏的模型",
+    "Hide from the Codex picker and /v1/models": "在 Codex 選擇器和 /v1/models 清單中隱藏",
     "Enable price books": "啟用價目表",
     "Final USD prices replace group multipliers. Missing entries use Standard, then regular model pricing.": "價目表使用美元最終單價，不再乘群組倍率。缺少價格時先繼承 Standard，再使用原模型定價。",
     "Price books": "價目表",

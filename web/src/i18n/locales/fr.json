@@ -3951,7 +3951,7 @@
     "Model limits enabled": "Restrictions de modèles activées",
     "Model List": "Liste des modèles",
     "Model management": "Gestion des modèles",
-    "Hide these models in the Codex picker": "Modèles à masquer dans le sélecteur Codex",
+    "Hide from the Codex picker and /v1/models": "Masquer dans le sélecteur Codex et /v1/models",
     "Enable price books": "Activer les grilles tarifaires",
     "Final USD prices replace group multipliers. Missing entries use Standard, then regular model pricing.": "Les prix nets en USD remplacent les coefficients de groupe. Sinon, le tarif Standard puis le prix habituel du modèle s’appliquent.",
     "Price books": "Grilles tarifaires",

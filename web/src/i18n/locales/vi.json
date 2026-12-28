@@ -3951,7 +3951,7 @@
     "Model limits enabled": "Đã bật giới hạn mô hình",
     "Model List": "Danh sách mô hình",
     "Model management": "Quản lý mô hình",
-    "Hide these models in the Codex picker": "Mô hình ẩn trong bộ chọn Codex",
+    "Hide from the Codex picker and /v1/models": "Ẩn trong bộ chọn Codex và /v1/models",
     "Enable price books": "Bật bảng giá",
     "Final USD prices replace group multipliers. Missing entries use Standard, then regular model pricing.": "Giá cuối cùng bằng USD thay thế hệ số nhóm. Nếu thiếu giá, dùng Standard rồi đến giá thông thường của mô hình.",
     "Price books": "Bảng giá",

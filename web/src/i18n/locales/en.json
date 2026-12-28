@@ -3951,7 +3951,7 @@
     "Model limits enabled": "Model limits enabled",
     "Model List": "Model List",
     "Model management": "Model management",
-    "Hide these models in the Codex picker": "Hide these models in the Codex picker",
+    "Hide from the Codex picker and /v1/models": "Hide from the Codex picker and /v1/models",
     "Enable price books": "Enable price books",
     "Final USD prices replace group multipliers. Missing entries use Standard, then regular model pricing.": "Final USD prices replace group multipliers. Missing entries use Standard, then regular model pricing.",
     "Price books": "Price books",
