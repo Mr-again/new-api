@@ -30,28 +30,14 @@ import {
 } from '@/features/pricing/lib/billing-expr'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
-export function BookRates({
-  rates,
-  target,
-}: {
-  rates: Record<string, string>
-  target?: string
-}) {
+export function BookRates({ rates }: { rates: Record<string, string> }) {
   const { t } = useTranslation()
   const site = getSitePricingCurrency(
     useSystemConfigStore((s) => s.config.currency)
   )
   const currency = isValidPricingCurrency(site) ? site : USD_PRICING_CURRENCY
   return (
-    <span className='grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-1 text-xs tabular-nums'>
-      {target && (
-        <span
-          className='text-primary col-span-3 truncate font-mono'
-          title={target}
-        >
-          → {target}
-        </span>
-      )}
+    <span className='grid w-full min-w-0 grid-cols-3 items-baseline gap-x-1.5 gap-y-1 text-xs tabular-nums'>
       <span className='text-muted-foreground'>{currency.label} / 1M</span>
       <span className='text-muted-foreground text-right'>{t('Input')}</span>
       <span className='text-muted-foreground text-right'>{t('Output')}</span>
@@ -67,10 +53,10 @@ export function BookRates({
             {typeof tier?.inputPrice === 'number' &&
             typeof tier.outputPrice === 'number' ? (
               <>
-                <span className='text-right font-medium'>
+                <span className='text-right font-mono font-medium break-all whitespace-normal'>
                   {formatPricingAmount(tier.inputPrice, currency)}
                 </span>
-                <span className='text-right font-medium'>
+                <span className='text-right font-mono font-medium break-all whitespace-normal'>
                   {formatPricingAmount(tier.outputPrice, currency)}
                 </span>
               </>

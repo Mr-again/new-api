@@ -20,6 +20,7 @@ import type { Cell, Row } from '@tanstack/react-table'
 import * as React from 'react'
 
 import { StatusBadgeTypeContext } from '@/components/status-badge'
+import { cn } from '@/lib/utils'
 
 import { getCellLabel, renderCellContent } from './card-cell-utils'
 
@@ -108,7 +109,13 @@ function CompactContent<TData>({ row }: { row: Row<TData> }) {
           {fieldCells.map((cell) => {
             const label = getCellLabel(cell)
             return (
-              <div key={cell.id} className='min-w-0 flex-1 overflow-hidden'>
+              <div
+                key={cell.id}
+                className={cn(
+                  'min-w-0 flex-1 overflow-hidden',
+                  cell.column.columnDef.meta?.mobileFullWidth && 'col-span-2'
+                )}
+              >
                 {label && (
                   <div className='text-muted-foreground mb-0.5 text-[10px] leading-none select-none'>
                     {label}

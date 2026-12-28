@@ -907,7 +907,14 @@ it('shows final site prices for hidden aliases and edits the target book', async
   )
   const user = userEvent.setup()
   await user.click(button)
-  expect(await screen.findByText('channel-only → target')).toBeInTheDocument()
+  const region = await screen.findByRole('region', {
+    name: 'Edit model pricing',
+  })
+  expect(region).toHaveTextContent('channel-only → target')
+  expect(region).toHaveClass('overflow-y-auto', 'min-h-0')
+  expect(within(region).queryByText('Save changes')).not.toBeInTheDocument()
+  expect(button).not.toHaveTextContent('→ target')
+  expect(screen.getByText('→ target')).toBeInTheDocument()
   await user.selectOptions(screen.getByLabelText('Price books'), 'VIP')
   expect(screen.getByLabelText('Price books')).toHaveValue('VIP')
   expect(screen.queryByText('Enable price books')).not.toBeInTheDocument()

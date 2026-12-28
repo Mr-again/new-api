@@ -22,12 +22,17 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import {
+  sideDrawerFormClassName,
+  sideDrawerFooterClassName,
+} from '@/components/drawer-layout'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { MultiSelect } from '@/components/multi-select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SheetFooter } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { invalidateModelPricing } from '@/features/model-pricing/api'
 import {
@@ -173,166 +178,200 @@ function BookEditor({
     for (const key of values) next[key] = target
     setDraft({ ...draft, [field]: next })
   }
+  const saveButton = (
+    <Button
+      type='button'
+      disabled={!dirty || save.isPending}
+      onClick={() => setConfirm(true)}
+    >
+      {t('Save changes')}
+    </Button>
+  )
+  const bookSelect = (
+    <NativeSelect
+      aria-label={t('Price books')}
+      value={book}
+      onChange={(e) => setBook(e.target.value)}
+    >
+      {Object.keys(draft.books).map((n) => (
+        <NativeSelectOption key={n} value={n}>
+          {n}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  )
+  const priceSwitch = current && (
+    <label className='flex items-center gap-2'>
+      <Switch
+        checked={overridden}
+        disabled={book === 'Standard' && aliases.length > 0}
+        onCheckedChange={(on) => setPrice(on ? inherited : undefined)}
+      />
+      {t('Custom price')}
+    </label>
+  )
   return (
-    <div className='space-y-4 pb-8'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        {focus ? (
-          <strong className='break-all'>
-            {focus !== modelName && <>{modelName} → </>}
-            {focus}
-          </strong>
-        ) : (
-          <label className='flex items-center gap-2 font-medium'>
-            <Switch
-              checked={draft.enabled}
-              onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
-            />
-            {t('Enable price books')}
-          </label>
-        )}
-        <Button
-          type='button'
-          disabled={!dirty || save.isPending}
-          onClick={() => setConfirm(true)}
-        >
-          {t('Save changes')}
-        </Button>
-      </div>
-      {!focus && (
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'Final USD prices replace group multipliers. Missing entries use Standard, then regular model pricing.'
-          )}
-        </p>
-      )}
-      <div className='flex flex-wrap items-center gap-2'>
-        <NativeSelect
-          aria-label={t('Price books')}
-          value={book}
-          onChange={(e) => setBook(e.target.value)}
-        >
-          {Object.keys(draft.books).map((n) => (
-            <NativeSelectOption key={n} value={n}>
-              {n}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        {!focus && (
-          <>
-            <Input
-              className='max-w-52'
-              placeholder={t('New price book')}
-              value={newName}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={64}
-            />
-            <Button
-              type='button'
-              variant='outline'
-              disabled={!validName}
-              onClick={() => create(false)}
-            >
-              {t('Create')}
-            </Button>
-            <Button
-              type='button'
-              variant='outline'
-              disabled={!validName}
-              onClick={() => create(true)}
-            >
-              {t('Copy current book')}
-            </Button>
-          </>
-        )}{' '}
-      </div>
-      {!focus && (
-        <div className='space-y-2'>
-          <label htmlFor='book-groups'>{t('User groups')}</label>
-          <MultiSelect
-            id='book-groups'
-            selected={selectedGroups}
-            options={[
-              ...new Set([
-                'default',
-                ...Object.keys(saved.groups),
-                ...Object.keys(draft.bindings),
-              ]),
-            ].map((value) => ({
-              value,
-              label: value,
-              hint: draft.bindings[value] ?? 'Standard',
-            }))}
-            allowCreate
-            onChange={(v) => bind('bindings', v, book)}
-            placeholder={t('User groups')}
-          />
-        </div>
-      )}
-      <div className='flex flex-wrap items-center gap-3'>
-        {!focus && (
-          <NativeSelect
-            aria-label={t('Model')}
-            value={current}
-            onChange={(e) => setModel(e.target.value)}
-          >
-            {names.map((n) => (
-              <NativeSelectOption key={n} value={n}>
-                {n}
-                {Object.hasOwn(prices, n) ? ' ✓' : ''}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        )}
-        {current && (
-          <label className='flex items-center gap-2'>
-            <Switch
-              checked={overridden}
-              disabled={book === 'Standard' && aliases.length > 0}
-              onCheckedChange={(on) => setPrice(on ? inherited : undefined)}
-            />
-            {t('Custom price')}
-          </label>
-        )}
-      </div>
-      {!focus && book === 'Standard' && overridden && (
-        <div className='space-y-2'>
-          <label htmlFor='book-aliases'>
-            {t('Bill these aliases at the selected model price')}
-          </label>
-          <MultiSelect
-            id='book-aliases'
-            allowCreate
-            options={allModels
-              .filter(
-                (n) =>
-                  n !== current &&
-                  !Object.values(draft.books).some((b) => Object.hasOwn(b, n))
+    <>
+      <div
+        role={focus ? 'region' : undefined}
+        aria-label={focus ? t('Edit model pricing') : undefined}
+        tabIndex={focus ? 0 : undefined}
+        className={
+          focus
+            ? sideDrawerFormClassName(
+                '@container/pricing-editor min-w-0 gap-4 focus-visible:outline-offset-[-2px]'
               )
-              .map((value) => ({ value, label: value }))}
-            selected={aliases}
-            onChange={(v) => bind('aliases', v, current)}
-            placeholder={t('Model redirects')}
+            : 'space-y-4 pb-8'
+        }
+      >
+        {focus ? (
+          <div className='flex flex-wrap items-center justify-between gap-3 border-b pb-4'>
+            <span className='min-w-0 font-mono text-sm font-medium break-all'>
+              {focus !== modelName && (
+                <span className='text-muted-foreground'>{modelName} → </span>
+              )}
+              {focus}
+            </span>
+            <div className='flex flex-wrap items-center gap-4'>
+              {bookSelect}
+              {priceSwitch}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+              <label className='flex items-center gap-2 font-medium'>
+                <Switch
+                  checked={draft.enabled}
+                  onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
+                />
+                {t('Enable price books')}
+              </label>
+              {saveButton}
+            </div>
+
+            <p className='text-muted-foreground text-sm'>
+              {t(
+                'Final USD prices replace group multipliers. Missing entries use Standard, then regular model pricing.'
+              )}
+            </p>
+
+            <div className='flex flex-wrap items-center gap-2'>
+              {bookSelect}
+              <Input
+                className='max-w-52'
+                placeholder={t('New price book')}
+                value={newName}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={64}
+              />
+              <Button
+                type='button'
+                variant='outline'
+                disabled={!validName}
+                onClick={() => create(false)}
+              >
+                {t('Create')}
+              </Button>
+              <Button
+                type='button'
+                variant='outline'
+                disabled={!validName}
+                onClick={() => create(true)}
+              >
+                {t('Copy current book')}
+              </Button>
+            </div>
+
+            <div className='space-y-2'>
+              <label htmlFor='book-groups'>{t('User groups')}</label>
+              <MultiSelect
+                id='book-groups'
+                selected={selectedGroups}
+                options={[
+                  ...new Set([
+                    'default',
+                    ...Object.keys(saved.groups),
+                    ...Object.keys(draft.bindings),
+                  ]),
+                ].map((value) => ({
+                  value,
+                  label: value,
+                  hint: draft.bindings[value] ?? 'Standard',
+                }))}
+                allowCreate
+                onChange={(v) => bind('bindings', v, book)}
+                placeholder={t('User groups')}
+              />
+            </div>
+
+            <div className='flex flex-wrap items-center gap-3'>
+              <NativeSelect
+                aria-label={t('Model')}
+                value={current}
+                onChange={(e) => setModel(e.target.value)}
+              >
+                {names.map((n) => (
+                  <NativeSelectOption key={n} value={n}>
+                    {n}
+                    {Object.hasOwn(prices, n) ? ' ✓' : ''}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+
+              {priceSwitch}
+            </div>
+          </>
+        )}
+        {!focus && book === 'Standard' && overridden && (
+          <div className='space-y-2'>
+            <label htmlFor='book-aliases'>
+              {t('Bill these aliases at the selected model price')}
+            </label>
+            <MultiSelect
+              id='book-aliases'
+              allowCreate
+              options={allModels
+                .filter(
+                  (n) =>
+                    n !== current &&
+                    !Object.values(draft.books).some((b) => Object.hasOwn(b, n))
+                )
+                .map((value) => ({ value, label: value }))}
+              selected={aliases}
+              onChange={(v) => bind('aliases', v, current)}
+              placeholder={t('Model redirects')}
+            />
+            <p className='text-muted-foreground text-sm'>
+              {t(
+                'Channel mappings must match these aliases. A mismatch stops the request before billing.'
+              )}
+            </p>
+          </div>
+        )}
+        {current && overridden ? (
+          <BookExpression
+            key={JSON.stringify([revision, book, current])}
+            model={current}
+            expr={prices[current]}
+            onChange={setPrice}
           />
-          <p className='text-muted-foreground text-sm'>
-            {t(
-              'Channel mappings must match these aliases. A mismatch stops the request before billing.'
-            )}
-          </p>
-        </div>
-      )}
-      {current && overridden ? (
-        <BookExpression
-          key={JSON.stringify([revision, book, current])}
-          model={current}
-          expr={prices[current]}
-          onChange={setPrice}
-        />
-      ) : (
-        <div className='rounded-lg border p-4 text-sm'>
-          {t('Inherited price')} ·{' '}
-          {draft.books.Standard[current] ? 'Standard' : t('Model Pricing')}
-          <pre className='mt-2 break-all whitespace-pre-wrap'>{inherited}</pre>
-        </div>
+        ) : (
+          <div className='rounded-lg border p-4 text-sm'>
+            {t('Inherited price')} ·{' '}
+            {draft.books.Standard[current] ? 'Standard' : t('Model Pricing')}
+            <pre className='mt-2 break-all whitespace-pre-wrap'>
+              {inherited}
+            </pre>
+          </div>
+        )}
+      </div>
+      {focus && (
+        <SheetFooter
+          className={sideDrawerFooterClassName('shrink-0 grid-cols-1')}
+        >
+          {saveButton}
+        </SheetFooter>
       )}
       <ConfirmDialog
         open={confirm}
@@ -342,7 +381,7 @@ function BookEditor({
         desc={t('Save all price books and group assignments for new requests?')}
         handleConfirm={() => save.mutate()}
       />
-    </div>
+    </>
   )
 }
 

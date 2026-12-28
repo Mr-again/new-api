@@ -27,6 +27,7 @@ declare module '@tanstack/react-table' {
     // Mobile card list layout hints (used by MobileCardList)
     mobileTitle?: boolean // card title area (left, larger text)
     mobileBadge?: boolean // status badge alongside title (right)
+    mobileFullWidth?: boolean // span both columns in the card field grid
     mobileHidden?: boolean // hide this column on mobile entirely
     mobileOrder?: number // lower values appear first in card field area
   }

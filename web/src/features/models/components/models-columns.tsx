@@ -103,6 +103,7 @@ export function useModelsColumns(
         meta: { mobileTitle: true },
         cell: ({ row }) => {
           const model = row.original
+          const billingTarget = pricing?.book_targets?.[model.model_name]
           const vendor = vendorMap.get(model.vendor_id ?? 0)
           const iconKey = model.icon || vendor?.icon || model.model_name[0]
           return (
@@ -128,6 +129,14 @@ export function useModelsColumns(
                     className='size-6 shrink-0'
                   />
                 </div>
+                {billingTarget && billingTarget !== model.model_name && (
+                  <div
+                    className='text-muted-foreground truncate font-mono text-xs'
+                    title={billingTarget}
+                  >
+                    → {billingTarget}
+                  </div>
+                )}
                 <div className='text-muted-foreground mt-1 flex min-w-0 items-center gap-2 text-xs'>
                   <span className='truncate' title={vendor?.name}>
                     {model.id > 0
@@ -154,8 +163,8 @@ export function useModelsColumns(
       {
         id: 'pricing',
         header: t('Pricing'),
-        meta: { label: t('Pricing') },
-        size: 275,
+        meta: { label: t('Pricing'), mobileFullWidth: true },
+        size: 300,
         enableSorting: false,
         cell: ({ row }) => {
           if (!canPrice) {
@@ -187,7 +196,7 @@ export function useModelsColumns(
           return (
             <Button
               variant='ghost'
-              className='h-auto w-full max-w-full min-w-0 justify-start px-0 py-1 text-left font-normal hover:bg-transparent'
+              className='h-auto w-full max-w-full min-w-0 justify-start rounded-md px-1.5 py-1 text-left font-normal focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-inset'
               aria-label={t('View pricing for {{model}}', {
                 model: row.original.model_name,
               })}
@@ -197,12 +206,7 @@ export function useModelsColumns(
               }}
             >
               {rates ? (
-                <BookRates
-                  rates={rates}
-                  target={
-                    target !== row.original.model_name ? target : undefined
-                  }
-                />
+                <BookRates rates={rates} />
               ) : (
                 <ModelPriceCell
                   model={modelPricingDisplay(
