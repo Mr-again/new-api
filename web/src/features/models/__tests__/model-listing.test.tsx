@@ -208,6 +208,19 @@ afterEach(async () => {
   await i18n.changeLanguage('en')
 })
 
+it('keeps the sticky header above both pinned body columns', async () => {
+  const { container } = await renderList()
+  const header = container.querySelector('thead')
+  expect(header).toHaveClass('sticky', 'top-0')
+  const pinned = container.querySelectorAll('tbody tr:first-child td.sticky')
+  expect(pinned).toHaveLength(2)
+  const layer = (element: Element | null) =>
+    Number(element?.className.match(/\bz-(\d+)\b/)?.[1])
+  for (const cell of pinned) {
+    expect(layer(header)).toBeGreaterThan(layer(cell))
+  }
+})
+
 it('requests channel models and distinguishes catalog policy from availability using compact labels', async () => {
   const { get } = await renderList()
   expect(get).toHaveBeenCalledWith('/api/models/', {
