@@ -232,3 +232,18 @@ func TestGetTokenAutoGroupsReturnsFullFilteredGlobalOrderAndLimit(t *testing.T) 
 	assert.Equal(t, []string{"vip", "default"}, data.Groups)
 	assert.Equal(t, 1, data.MaxCount)
 }
+
+func TestGetUserGroupsOnlyReturnsConfiguredRoutes(t *testing.T) {
+	for _, tier := range []string{"default", "vip"} {
+		t.Run(tier, func(t *testing.T) {
+			configureTokenAutoGroupsTest(t, "2", `["route"]`)
+			user := setupTokenAutoGroupsControllerTest(t)
+			require.NoError(t, model.DB.Model(user).Update("Group", tier).Error)
+			require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"auto":"Auto","route":"Route"}`))
+			require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"vip":1,"route":1}`))
+			ctx, rec := newAuthenticatedContext(t, http.MethodGet, "/api/user/self/groups", nil, user.Id)
+			GetUserGroups(ctx)
+			require.JSONEq(t, `{"success":true,"message":"","data":{"auto":{"ratio":"auto","desc":"Auto"},"route":{"ratio":1,"desc":"Route"}}}`, rec.Body.String())
+		})
+	}
+}

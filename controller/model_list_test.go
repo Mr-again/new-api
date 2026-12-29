@@ -222,6 +222,15 @@ func TestModelSquareGroupVisibility(t *testing.T) {
 			assert.Equal(t, []string{"default"}, guest["shared"].EnableGroup)
 			assert.Equal(t, []string{"all"}, guest["wildcard"].EnableGroup)
 			assert.NotContains(t, guest, "private-only")
+			ungranted := pricingByModelName(modelSquareData[[]model.Pricing](t, GetPricing, "/api/pricing", "internal"))
+			assert.NotContains(t, ungranted, "private-only")
+			special := ratio_setting.GetGroupRatioSetting().GroupSpecialUsableGroup
+			original := special.ReadAll()
+			t.Cleanup(func() {
+				special.Clear()
+				special.AddAll(original)
+			})
+			special.Set("internal", map[string]string{"+:internal": "Internal"})
 			member := pricingByModelName(modelSquareData[[]model.Pricing](t, GetPricing, "/api/pricing", "internal"))
 			assert.ElementsMatch(t, []string{"default", "internal"}, member["shared"].EnableGroup)
 			assert.Equal(t, []string{"internal"}, member["private-only"].EnableGroup)

@@ -70,3 +70,25 @@ func TestGetRequestAutoGroupsDoesNotFallBackAfterPermissionChange(t *testing.T) 
 
 	assert.Empty(t, groups)
 }
+
+func TestUserGroupMembershipDoesNotGrantRoutingAccess(t *testing.T) {
+	configureRequestAutoGroupsTest(t)
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"auto":"Auto","route":"Route"}`))
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"vip":1,"route":1}`))
+	require.NoError(t, setting.UpdateAutoGroupsByJsonString(`["default","vip","route"]`))
+	for _, tier := range []string{"default", "vip"} {
+		assert.Equal(t, map[string]string{"auto": "Auto", "route": "Route"}, GetUserUsableGroups(tier))
+		assert.False(t, GroupInUserUsableGroups(tier, tier))
+		assert.Equal(t, []string{"route"}, GetUserAutoGroup(tier))
+		assert.Equal(t, []string{"route"}, FilterUserTokenAutoGroups(tier, []string{tier, "route"}))
+	}
+	rules := ratio_setting.GetGroupRatioSetting().GroupSpecialUsableGroup
+	original := rules.ReadAll()
+	t.Cleanup(func() { rules.Clear(); rules.AddAll(original) })
+	rules.Set("vip", map[string]string{"+:vip": "Explicit route", "-:route": ""})
+	assert.Equal(t, map[string]string{"auto": "Auto", "vip": "Explicit route"}, GetUserUsableGroups("vip"))
+	rules.Set("vip", map[string]string{"-:vip": ""})
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"vip":"VIP"}`))
+	assert.False(t, GroupInUserUsableGroups("vip", "vip"))
+	assert.True(t, GroupInUserUsableGroups("default", "vip"))
+}
