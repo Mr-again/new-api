@@ -916,3 +916,25 @@ func TestPriceBookSaveAndViewerIsolation(t *testing.T) {
 	require.Equal(t, map[string]string{"Standard": "p * 4", "VIP": "p * 2"}, view.Rates["example"])
 	require.NotEmpty(t, view.Entries)
 }
+
+func TestCodexOpenAIReasoningMenu(t *testing.T) {
+	for slug, want := range map[string][]string{
+		"gpt-6.3-astra": {"low", "medium", "high", "xhigh", "max", "ultra", "persistent"},
+		"gpt-6.2-sol":   {"low", "medium", "high", "xhigh", "max", "ultra"},
+		"gpt-6.1-terra": {"none", "low", "medium", "high", "xhigh", "max", "ultra"},
+		"gpt-6-luna":    {"none", "low", "medium", "high", "xhigh", "max"},
+	} {
+		body, err := codexCatalog([]dto.OpenAIModels{{Id: slug}})
+		require.NoError(t, err)
+		var result struct{ Models []codexFallbackModel }
+		require.NoError(t, common.Unmarshal(body, &result))
+		require.Len(t, result.Models, 1)
+		m := result.Models[0]
+		assert.Equal(t, "medium", m.DefaultReasoning, slug)
+		var got []string
+		for _, level := range m.Reasoning {
+			got = append(got, level.Effort)
+		}
+		assert.Equal(t, want, got, slug)
+	}
+}

@@ -1266,10 +1266,12 @@ func (r *OpenAIResponsesRequest) GetToolsMap() []map[string]any {
 }
 
 type Reasoning struct {
-	Effort  string          `json:"effort,omitempty"`
-	Summary string          `json:"summary,omitempty"`
-	Mode    json.RawMessage `json:"mode,omitempty"`
-	Context json.RawMessage `json:"context,omitempty"`
+	// Responses persistent mode carries a deadline here and omits effort.
+	Experimental json.RawMessage `json:"experimental,omitempty"`
+	Effort       string          `json:"effort,omitempty"`
+	Summary      string          `json:"summary,omitempty"`
+	Mode         json.RawMessage `json:"mode,omitempty"`
+	Context      json.RawMessage `json:"context,omitempty"`
 }
 
 type Input struct {

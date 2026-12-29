@@ -143,3 +143,35 @@ func TestPrepareResponsesRequestEgressReadsTheFinalizedBody(t *testing.T) {
 	require.NotNil(t, apiErr, "egress must read the reasoning item the finalizer added")
 	assert.Equal(t, types.ErrorCodeRequestRejected, apiErr.GetErrorCode())
 }
+
+func TestResponsesMappedSolAndPersistentReasoning(t *testing.T) {
+	const persistent = `{"summary":"auto","experimental":{"persistent":{"deadline":"24h"},"other":false}}`
+	for _, tc := range []struct{ model, target, in, want string }{
+		{"gpt-6-sol", "gpt-6.2-sol", `{"effort":"none","summary":"auto"}`, `{"effort":"low","summary":"auto"}`},
+		{"gpt-5.6-sol", "gpt-6.2-sol", `{"effort":"max"}`, `{"effort":"max"}`},
+		{"gpt-6.3-astra", "gpt-6.3-astra", persistent, persistent},
+		{"gpt-6.3-astra", "gpt-6.3-astra", `{"effort":"disabled"}`, `{"effort":"disabled"}`},
+	} {
+		t.Run(tc.model, func(t *testing.T) {
+			raw := `{"model":"` + tc.model + `","input":"hello","reasoning":` + tc.in + `,"tools":[{"type":"clock"}]}`
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(raw))
+			c.Request.Header.Set("Content-Type", "application/json")
+			t.Cleanup(func() { common.CleanupBodyStorage(c) })
+			common.SetContextKey(c, constant.ContextKeyOriginalModel, tc.model)
+			common.SetContextKey(c, constant.ContextKeyChannelType, constant.ChannelTypeOpenAI)
+			c.Set("model_mapping", `{"gpt-6-sol":"gpt-6.2-sol","gpt-5.6-sol":"gpt-6.2-sol"}`)
+			var req dto.OpenAIResponsesRequest
+			require.NoError(t, common.Unmarshal([]byte(raw), &req))
+			info := relaycommon.GenRelayInfoResponses(c, &req)
+			_, body, closer, apiErr := PrepareResponsesRequest(c, info, &req)
+			require.Nil(t, apiErr)
+			defer closer.Close()
+			wire, err := io.ReadAll(body)
+			require.NoError(t, err)
+			assert.Equal(t, tc.target, gjson.GetBytes(wire, "model").String())
+			assert.JSONEq(t, tc.want, gjson.GetBytes(wire, "reasoning").Raw)
+			assert.Equal(t, "clock", gjson.GetBytes(wire, "tools.0.type").String())
+		})
+	}
+}

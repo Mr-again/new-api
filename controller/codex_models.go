@@ -17,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/sjson"
 )
 
 // Codex CLI 0.177.4, public bundled defaults only (never a user's cached catalog).
@@ -42,9 +43,32 @@ var codexProfiles = sync.OnceValues(func() (map[string]common.RawMessage, error)
 	}
 	profiles := make(map[string]common.RawMessage, len(catalog.Models))
 	for _, raw := range catalog.Models {
-		var model struct{ Slug string }
+		var model struct {
+			Slug   string
+			Levels []codexReasoningLevel `json:"supported_reasoning_levels"`
+		}
 		if err := common.Unmarshal(raw, &model); err != nil {
 			return nil, err
+		}
+		// Apply API defaults once, retaining the CLI's delegation and persistent modes.
+		switch model.Slug {
+		case "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna":
+			raw, err = sjson.SetBytes(raw, "default_reasoning_level", "medium")
+			if err != nil {
+				return nil, err
+			}
+			if (model.Slug == "gpt-6.1-terra" || model.Slug == "gpt-6-luna") &&
+				!slices.ContainsFunc(model.Levels, func(l codexReasoningLevel) bool { return l.Effort == "none" }) {
+				levels := slices.Insert(model.Levels, 0, codexReasoningLevel{"none", "Respond without extra reasoning"})
+				data, marshalErr := common.Marshal(levels)
+				if marshalErr != nil {
+					return nil, marshalErr
+				}
+				raw, err = sjson.SetRawBytes(raw, "supported_reasoning_levels", data)
+				if err != nil {
+					return nil, err
+				}
+			}
 		}
 		profiles[model.Slug] = raw
 	}

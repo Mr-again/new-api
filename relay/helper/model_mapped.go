@@ -70,6 +70,21 @@ func ModelMappedHelper(c *gin.Context, info *relaycommon.RelayInfo, request dto.
 	}
 	if request != nil {
 		request.SetModelName(info.UpstreamModelName)
+		// Older Sol models accept none. Only raise it when the mapped target
+		// requires low, leaving native requests and price probes untouched.
+		if info.IsModelMapped && info.UpstreamModelName == "gpt-6.2-sol" &&
+			(info.OriginModelName == "gpt-6-sol" || info.OriginModelName == "gpt-5.6-sol") {
+			switch req := request.(type) {
+			case *dto.GeneralOpenAIRequest:
+				if req.ReasoningEffort == "none" {
+					req.ReasoningEffort = "low"
+				}
+			case *dto.OpenAIResponsesRequest:
+				if req.Reasoning != nil && req.Reasoning.Effort == "none" {
+					req.Reasoning.Effort = "low"
+				}
+			}
+		}
 	}
 	return nil
 }
