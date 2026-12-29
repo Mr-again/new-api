@@ -22,6 +22,8 @@ import { compareSystemVersions, selectLatestRelease } from '../releases'
 
 describe('system release ordering', () => {
   test.each([
+    ['v1.0.0-rc.53-527c7223d', 'v1.0.0-rc.53', 0],
+    ['v1.0.0-rc.53-527c7223d', 'v1.0.0-rc.54', -1],
     ['v0.13.2', 'v1.0.0-alpha.1', -1],
     ['v1.0.0-alpha.2', 'v1.0.0-beta.1', -1],
     ['v1.0.0-beta.1', 'v1.0.0-rc.1', -1],

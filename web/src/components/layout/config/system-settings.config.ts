@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { TFunction } from 'i18next'
 import {
+  Bell,
   Box,
   Route,
   CreditCard,
@@ -97,6 +98,16 @@ function getSystemSettingsNavGroups(
           title: t('Operations'),
           icon: Wrench,
           items: getOperationsSectionNavItems(t),
+        },
+        {
+          title: t('Custom settings'),
+          icon: Bell,
+          items: [
+            {
+              title: t('Feishu notifications'),
+              url: '/system-settings/custom/feishu',
+            },
+          ],
         },
       ],
     },

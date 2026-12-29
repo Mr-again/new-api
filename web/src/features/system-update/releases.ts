@@ -69,7 +69,7 @@ export function compareSystemVersions(
   left: string | null | undefined,
   right: string | null | undefined
 ): -1 | 0 | 1 | null {
-  const a = parseSystemVersion(left)
+  const a = parseSystemVersion(left?.trim().replace(/-[a-f0-9]{7,40}$/i, ''))
   const b = parseSystemVersion(right)
   if (!a || !b) return null
 

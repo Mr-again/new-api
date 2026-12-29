@@ -191,7 +191,7 @@ func UpdateOption(c *gin.Context) {
 		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid parameters"))
 		return
 	}
-	if option.Key == "UserPriceBooks" {
+	if option.Key == "UserPriceBooks" || option.Key == service.FeishuConfigKey || option.Key == service.FeishuStateKey {
 		common.ApiErrorStatus(c, 400, common.NewMessage("Invalid parameters"))
 		return
 	}
